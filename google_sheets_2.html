@@ -1,0 +1,1195 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="قارئ الفواتير">
+    <title>قارئ الفواتير والباركود - ZATCA</title>
+    <link id="dynamicManifest" rel="manifest">
+    <link id="appleTouchIcon" rel="apple-touch-icon">
+    <link id="faviconIcon" rel="icon" type="image/png">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --card-2: #0b1220;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --border: #334155;
+        }
+        * { box-sizing: border-box; font-family: "Segoe UI", Tahoma, Arial, sans-serif; }
+        html, body {
+            margin: 0;
+            padding: 0;
+            max-width: 100%;
+            overflow-x: hidden;
+            background: var(--bg);
+            color: var(--text);
+        }
+        body { padding: 14px; }
+        .container {
+            max-width: 1180px;
+            margin: 0 auto;
+            display: grid;
+            gap: 14px;
+        }
+        .header {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .brand h1 { margin: 0; font-size: clamp(1.05rem, 2.5vw, 1.3rem); }
+        .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.85rem; }
+        .header-actions {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+        .badge {
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.8rem;
+            background: rgba(16, 185, 129, 0.15);
+            color: #34d399;
+            border: 1px solid rgba(16, 185, 129, 0.35);
+        }
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px 18px;
+        }
+        .card-title { margin: 0 0 12px; font-size: 1rem; color: #e2e8f0; }
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
+            gap: 12px;
+        }
+        .row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        input, select, button {
+            border-radius: 10px;
+            border: 1px solid var(--border);
+            padding: 11px 13px;
+            font-size: 0.94rem;
+            min-height: 44px;
+        }
+        input, select {
+            background: var(--card-2);
+            color: var(--text);
+            flex: 1;
+            min-width: 160px;
+        }
+        input:disabled { opacity: 0.65; cursor: not-allowed; }
+        button {
+            cursor: pointer;
+            font-weight: 600;
+            color: #fff;
+            background: var(--info);
+        }
+        button:hover { filter: brightness(1.08); }
+        .btn-primary { background: var(--primary); }
+        .btn-danger { background: var(--danger); }
+        .btn-warning { background: var(--warning); color: #0f172a; }
+        .btn-muted { background: #475569; }
+        .btn-install {
+            background: linear-gradient(135deg, #10b981, #059669);
+            border: 1px solid #34d399;
+            display: none;
+        }
+        .scanner-box {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        #qr-reader {
+            width: 100%;
+            max-width: 480px;
+            margin: 8px auto 0;
+            border-radius: 10px;
+            overflow: hidden;
+            background: #020617;
+            min-height: 210px;
+        }
+        .toggle-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            padding: 9px 12px;
+            border-radius: 10px;
+            font-size: 0.88rem;
+            cursor: pointer;
+            min-height: 44px;
+        }
+        .toggle-pill input[type="checkbox"] {
+            min-width: auto;
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+            accent-color: var(--primary);
+        }
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+        }
+        .stat {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+        }
+        .stat .label { color: var(--muted); font-size: 0.8rem; }
+        .stat .val { font-size: 1.2rem; font-weight: 700; margin-top: 4px; }
+        .table-wrap {
+            width: 100%;
+            overflow-x: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+        table {
+            width: 100%;
+            min-width: 860px;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+        }
+        th, td {
+            border-bottom: 1px solid var(--border);
+            padding: 10px 10px;
+            text-align: right;
+            white-space: nowrap;
+        }
+        td.code-cell {
+            max-width: 240px;
+            overflow-x: auto;
+            white-space: nowrap;
+        }
+        th { color: var(--muted); background: var(--card-2); }
+        .mobile-cards {
+            display: none;
+            gap: 10px;
+        }
+        .inv-card {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 12px;
+            display: grid;
+            gap: 6px;
+        }
+        .inv-card-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 6px;
+        }
+        .inv-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            font-size: 0.86rem;
+        }
+        .inv-row span:first-child { color: var(--muted); }
+        .inv-code-scroll {
+            overflow-x: auto;
+            white-space: nowrap;
+            background: #020617;
+            padding: 6px 8px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            color: #38bdf8;
+        }
+        .status-msg {
+            margin-top: 10px;
+            font-size: 0.88rem;
+            color: #38bdf8;
+            min-height: 22px;
+            font-weight: 600;
+        }
+        .small-note { color: var(--muted); font-size: 0.8rem; margin-top: 6px; line-height: 1.5; }
+        .file-upload-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: #2563eb;
+            color: #fff;
+            padding: 10px 14px;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 0.9rem;
+            cursor: pointer;
+            min-height: 44px;
+        }
+        .pin-box {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: #020617;
+            border: 1px solid var(--warning);
+            gap: 8px;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+        .pin-box.active { display: flex; }
+        @media (max-width: 768px) {
+            body { padding: 10px; }
+            .card, .header { padding: 13px; }
+            .row > input, .row > select, .row > button, .file-upload-btn, .toggle-pill {
+                width: 100%;
+                justify-content: center;
+            }
+            .table-wrap { display: none; }
+            .mobile-cards { display: grid; }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- زر المزيد لإظهار أو إخفاء الترويسة وإعدادات التخزين -->
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <button type="button" class="btn-muted" id="toggleMoreBtn" onclick="toggleMoreSection()" style="padding:8px 16px; min-height:40px; font-size:0.9rem;">
+            ☰ المزيد (الإعدادات والتخزين والتثبيت)
+        </button>
+    </div>
+
+    <!-- قسم المزيد (مخفي افتراضياً) ويضم الترويسة وإعدادات التخزين والربط -->
+    <div id="moreSection" style="display:none; gap:14px;">
+        <!-- الترويسة الرئيسية وزر التثبيت -->
+        <div class="header">
+            <div class="brand">
+                <h1>تطبيق قارئ الفواتير والباركود</h1>
+                <p>قراءة QR/باركود + كاميرا مستمرة + تخزين في الملفات + مزامنة Google Sheets</p>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="btn-install" id="installAppBtn" style="display:inline-flex;" onclick="triggerInstallPrompt()">📲 تثبيت التطبيق على الهاتف</button>
+                <button type="button" class="btn-muted" onclick="downloadStandaloneAppFile()">📥 تنزيل نسخة للتشغيل المباشر</button>
+                <div class="badge" id="storageModeBadge">الوضع: تخزين محلي + Google Sheets</div>
+            </div>
+        </div>
+
+        <!-- نافذة إرشاد التثبيت على الهاتف -->
+        <div class="card" id="installGuideCard" style="display:none; border-color: var(--primary);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h2 class="card-title" style="margin:0; color:#34d399;">📲 طريقة تثبيت التطبيق على شاشة هاتفك</h2>
+                <button type="button" class="btn-muted" style="padding:6px 10px; min-height:34px;" onclick="document.getElementById('installGuideCard').style.display='none'">إغلاق</button>
+            </div>
+            <div class="small-note" style="color:#e2e8f0; margin-top:8px;">
+                • <strong>أندرويد (Chrome / Edge):</strong> اضغط على قائمة المتصفح (<strong>⋮</strong>) بالأعلى ثم اختر <strong>"تثبيت التطبيق"</strong> أو <strong>"الإضافة إلى الشاشة الرئيسية"</strong>.<br>
+                • <strong>آيفون (Safari):</strong> اضغط على زر المشاركة (<strong>⍗</strong>) بالأسفل ثم اختر <strong>"إضافة إلى الصفحة الرئيسية" (Add to Home Screen)</strong>.<br>
+                • <strong>ملاحظة هامة:</strong> إذا كنت تفتح التطبيق من داخل Google Sites أو معاينة، اضغط <strong>"📥 تنزيل نسخة للتشغيل المباشر"</strong> أو افتح رابط الاستضافة المباشر (HTTPS) ليظهر لك التثبيت الكامل كتطبيق مستقل.
+            </div>
+        </div>
+
+        <!-- قسم ربط Google Sheets والتخزين المحلي في ملفات الجهاز -->
+        <div class="card">
+            <h2 class="card-title">التخزين المحلي في الملفات وربط Google Sheets</h2>
+            <div class="grid-2">
+                <div>
+                    <div class="row">
+                        <input type="url" id="sheetUrlInput" placeholder="رابط Google Apps Script Web App..." onchange="autoSaveSettings()">
+                        <button type="button" class="btn-warning" id="toggleLockBtn" onclick="toggleUrlLock()">🔒 إغلاق التغيير</button>
+                    </div>
+                    <div class="small-note" id="urlLockHint">حالة الرابط: مفتوح للتعديل</div>
+                </div>
+                <div class="row">
+                    <select id="saveTargetSelect" onchange="autoSaveSettings()">
+                        <option value="local_and_sheet">تخزين محلي + إرسال إلى Google Sheets</option>
+                        <option value="local_only">تخزين محلي فقط</option>
+                    </select>
+                    <button type="button" class="btn-primary" onclick="saveSheetSettings()">حفظ الإعدادات</button>
+                    <button type="button" class="btn-muted" onclick="syncAllToSheet()">مزامنة الكل</button>
+                </div>
+            </div>
+            <div class="row" style="margin-top: 10px;">
+                <button type="button" class="btn-primary" onclick="chooseLocalStorageFile()">📁 إنشاء / اختيار ملف في الملفات</button>
+                <button type="button" class="btn-muted" onclick="requestPinAction('backup_file')">💾 حفظ نسخة كملف (رمز 000)</button>
+                <button type="button" class="btn-danger" onclick="requestPinAction('unlink_file')">🔌 إلغاء ربط الملف (رمز 000)</button>
+            </div>
+            <div class="small-note" id="localFileStatus">ملف التخزين في الجهاز: غير مربوط بملف خارجي بعد</div>
+            <div class="status-msg" id="settingsStatus"></div>
+        </div>
+    </div>
+
+    <!-- قسم الماسح الضوئي بالكاميرا وإرفاق الصور -->
+    <div class="card">
+        <h2 class="card-title">قراءة الفاتورة (كاميرا مستمرة / صورة باركود / جهاز باركود)</h2>
+        <div class="row" style="margin-bottom: 12px;">
+            <button type="button" class="btn-primary" id="startCamBtn" onclick="startCamera()">📷 تشغيل الكاميرا</button>
+            <button type="button" class="btn-warning" id="switchCamBtn" onclick="switchCameraFacing()">🔄 تبديل الكاميرا</button>
+            <button type="button" class="btn-danger" id="stopCamBtn" onclick="stopCamera()">⏹️ إيقاف الكاميرا</button>
+            <select id="cameraSelect" onchange="onCameraSelectChange()" style="min-width: 190px;">
+                <option value="">تلقائي (الخلفية أولاً)</option>
+            </select>
+            <label class="file-upload-btn" style="background:#0d9488;">
+                📸 تصوير فاتورة بالكاميرا
+                <input type="file" id="directCameraCaptureInput" accept="image/*" capture="environment" style="display:none" onchange="handleImageUpload(event)">
+            </label>
+            <label class="file-upload-btn">
+                🖼️ إرفاق صورة باركود / QR
+                <input type="file" id="barcodeImageInput" accept="image/*" style="display:none" onchange="handleImageUpload(event)">
+            </label>
+            <label class="toggle-pill">
+                <input type="checkbox" id="fastModeCheckbox" checked onchange="savePreferences()">
+                ⚡ شغل سريع (حفظ فوري)
+            </label>
+            <label class="toggle-pill">
+                <input type="checkbox" id="soundAlertCheckbox" checked onchange="savePreferences()">
+                🔊 تنبيه صوتي
+            </label>
+        </div>
+
+        <div class="scanner-box">
+            <div id="qr-reader"></div>
+        </div>
+        <div class="status-msg" id="scannerStatus"></div>
+    </div>
+
+    <!-- قسم الإدخال المباشر وإدارة الفواتير والتأكيد برمز PIN -->
+    <div class="card">
+        <h2 class="card-title">إضافة وإدارة الفواتير</h2>
+        <div class="scanner-box" style="display: none; margin-bottom: 12px;">
+            <label for="barcodeScannerInput" style="display:block; margin-bottom:6px; color:#34d399; font-weight:700; font-size:0.9rem;">
+                🔫 مربع قراءة الباركود (من جهاز قارئ الباركود)
+            </label>
+            <input type="text" id="barcodeScannerInput" style="width:100%;" placeholder="امسح الباركود هنا لتوزيع البيانات تلقائياً على المربعات أدناه..." autocomplete="off">
+            <div class="small-note">عند المسح سيتم تعبئة البيانات المستخرجة تلقائياً وترك مربع <strong>رقم الفاتورة</strong> فارغاً للإدخال اليدوي.</div>
+        </div>
+        <form class="row" onsubmit="handleAddInvoice(event)">
+            <input type="text" id="invoiceCodeInput" placeholder="الباركود / QR" required>
+            <input type="text" id="invoiceNumberInput" placeholder="رقم الفاتورة (إدخال يدوي)">
+            <input type="text" id="invoiceSellerInput" placeholder="اسم البائع">
+            <input type="text" id="invoiceTaxIdInput" placeholder="الرقم الضريبي">
+            <input type="number" step="0.01" id="invoiceAmountInput" placeholder="المبلغ الإجمالي">
+            <input type="number" step="0.01" id="invoiceTaxInput" placeholder="الضريبة">
+            <button type="submit" class="btn-primary">➕ حفظ الفاتورة</button>
+            <button type="button" class="btn-warning" onclick="removeAllDuplicates()">🧹 حذف المتكررة</button>
+            <button type="button" class="btn-danger" onclick="requestPinAction('clear_local')">🗑️ تفريغ المحلي (رمز 000)</button>
+        </form>
+
+        <div class="pin-box" id="pinConfirmBox">
+            <span id="pinActionLabel" style="color:#fde68a;font-weight:600;">أدخل الرمز 000 للتأكيد:</span>
+            <input type="password" id="pinCodeInput" inputmode="numeric" maxlength="6" placeholder="000" style="max-width:130px;">
+            <button type="button" class="btn-primary" onclick="confirmPinAction()">تأكيد</button>
+            <button type="button" class="btn-muted" onclick="cancelPinAction()">إلغاء</button>
+        </div>
+        <div class="status-msg" id="invoiceStatus"></div>
+    </div>
+
+    <!-- الإحصائيات الفورية -->
+    <div class="stats">
+        <div class="stat">
+            <div class="label">عدد الفواتير الفريدة</div>
+            <div class="val" id="countInvoices">0</div>
+        </div>
+        <div class="stat">
+            <div class="label">إجمالي المبالغ</div>
+            <div class="val" id="sumAmounts">0.00</div>
+        </div>
+        <div class="stat">
+            <div class="label">إجمالي الضريبة</div>
+            <div class="val" id="sumTaxes">0.00</div>
+        </div>
+        <div class="stat">
+            <div class="label">المتكررة المحذوفة</div>
+            <div class="val" id="countRemovedDupes">0</div>
+        </div>
+    </div>
+
+    <!-- سجل الفواتير المتجاوب للهاتف والكمبيوتر -->
+    <div class="card">
+        <h2 class="card-title">سجل الفواتير المحفوظة</h2>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>#</th>
+                    <th>الباركود / QR</th>
+                    <th>رقم الفاتورة / المرجع</th>
+                    <th>اسم البائع</th>
+                    <th>الرقم الضريبي</th>
+                    <th>المبلغ</th>
+                    <th>الضريبة</th>
+                    <th>التاريخ والوقت</th>
+                    <th>إجراء</th>
+                </tr>
+                </thead>
+                <tbody id="invoicesTableBody"></tbody>
+            </table>
+        </div>
+        <div class="mobile-cards" id="invoicesMobileCards"></div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbyX_-C73L4TNARZa99XT0AWBAYJtVTCChz67-gY6vjD_onnrQWorFl6lS0hRK3OjdLc7w/exec";
+    const REQUIRED_PIN = "000";
+    const STORAGE_KEYS = {
+        INVOICES: "zatca_barcode_invoices_v1",
+        SHEET_URL: "zatca_google_sheet_url_v1",
+        URL_LOCKED: "zatca_sheet_url_locked_v1",
+        SAVE_TARGET: "zatca_save_target_v1",
+        REMOVED_DUPES: "zatca_removed_dupes_count_v1",
+        FAST_MODE: "zatca_fast_mode_v1",
+        SOUND_ALERT: "zatca_sound_alert_v1",
+        FILE_NAME: "zatca_linked_file_name_v1",
+        CAMERA_ID: "zatca_selected_camera_id_v1",
+        CAMERA_FACING: "zatca_camera_facing_mode_v1"
+    };
+
+    let invoices = [];
+    let removedDupesCount = 0;
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let currentFacingMode = "environment";
+    let availableCameras = [];
+    let lastScannedText = "";
+    let lastScannedTime = 0;
+    let isProcessingScan = false;
+    let fileHandle = null;
+    let pendingPinAction = null;
+    let pendingDeleteId = null;
+    let deferredInstallPrompt = null;
+    let scanInputTimer = null;
+
+    // توليد أيقونة PNG للتطبيق بمقاسات مختلفة لدعم التثبيت
+    function buildPngIconDataUrl(size) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#10b981";
+        const pad = Math.round(size * 0.14);
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, Math.round(size * 0.18));
+        } else {
+            ctx.rect(pad, pad, size - pad * 2, size - pad * 2);
+        }
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${Math.round(size * 0.24)}px Arial`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("QR", size / 2, size * 0.44);
+        ctx.font = `bold ${Math.round(size * 0.12)}px Arial`;
+        ctx.fillText("ZATCA", size / 2, size * 0.68);
+        return canvas.toDataURL("image/png");
+    }
+
+    // إعداد ملف Manifest الديناميكي وService Worker لدعم التثبيت كـ PWA
+    function setupInstallablePwa() {
+        const icon192 = buildPngIconDataUrl(192);
+        const icon512 = buildPngIconDataUrl(512);
+        document.getElementById("appleTouchIcon").href = icon192;
+        document.getElementById("faviconIcon").href = icon192;
+
+        const baseUrl = window.location.href.split("#")[0];
+        const manifestObj = {
+            id: baseUrl,
+            name: "قارئ الفواتير والباركود ZATCA",
+            short_name: "قارئ الفواتير",
+            description: "تطبيق قراءة باركود الفواتير وZATCA QR ومزامنة Google Sheets",
+            start_url: baseUrl,
+            scope: baseUrl.substring(0, baseUrl.lastIndexOf("/") + 1) || "/",
+            display: "standalone",
+            orientation: "any",
+            background_color: "#0f172a",
+            theme_color: "#10b981",
+            icons: [
+                { src: icon192, sizes: "192x192", type: "image/png", purpose: "any" },
+                { src: icon192, sizes: "192x192", type: "image/png", purpose: "maskable" },
+                { src: icon512, sizes: "512x512", type: "image/png", purpose: "any" },
+                { src: icon512, sizes: "512x512", type: "image/png", purpose: "maskable" }
+            ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" });
+        document.getElementById("dynamicManifest").href = URL.createObjectURL(manifestBlob);
+
+        if ("serviceWorker" in navigator && window.location.protocol.startsWith("http")) {
+            const swCode = `
+                const CACHE_NAME = 'zatca-scanner-v1';
+                self.addEventListener('install', (e) => {
+                    self.skipWaiting();
+                });
+                self.addEventListener('activate', (e) => {
+                    e.waitUntil(self.clients.claim());
+                });
+                self.addEventListener('fetch', (e) => {
+                    if (e.request.method !== 'GET') return;
+                    e.respondWith(
+                        fetch(e.request)
+                            .then((res) => {
+                                const copy = res.clone();
+                                caches.open(CACHE_NAME).then((cache) => cache.put(e.request, copy)).catch(() => {});
+                                return res;
+                            })
+                            .catch(() => caches.match(e.request))
+                    );
+                });
+            `;
+            const swBlob = new Blob([swCode], { type: "application/javascript" });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(() => {});
+        }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        const btn = document.getElementById("installAppBtn");
+        if (btn) {
+            btn.style.display = "inline-flex";
+        }
+    });
+
+    async function triggerInstallPrompt() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+            return;
+        }
+        const guide = document.getElementById("installGuideCard");
+        if (guide) {
+            guide.style.display = guide.style.display === "none" ? "block" : "none";
+            guide.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }
+    }
+
+    function toggleMoreSection() {
+        const section = document.getElementById("moreSection");
+        const btn = document.getElementById("toggleMoreBtn");
+        const isHidden = section.style.display === "none" || section.style.display === "";
+        section.style.display = isHidden ? "grid" : "none";
+        btn.textContent = isHidden
+            ? "✖ إخفاء خيار المزيد"
+            : "☰ المزيد (الإعدادات والتخزين والتثبيت)";
+    }
+
+    function downloadStandaloneAppFile() {
+        const htmlContent = "<!DOCTYPE html>\n" + document.documentElement.outerHTML;
+        const blob = new Blob([htmlContent], { type: "text/html;charset=utf-8" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = "ZATCA_Invoice_Scanner_App.html";
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus("settingsStatus", "تم تنزيل ملف التطبيق المستقل على هاتفك.");
+    }
+
+    // تحميل الحالة الأولية للتطبيق وتجهيز المستمعات
+    function loadState() {
+        setupInstallablePwa();
+        try {
+            invoices = JSON.parse(localStorage.getItem(STORAGE_KEYS.INVOICES) || "[]");
+        } catch {
+            invoices = [];
+        }
+        removedDupesCount = Number(localStorage.getItem(STORAGE_KEYS.REMOVED_DUPES) || "0") || 0;
+
+        const savedUrl = localStorage.getItem(STORAGE_KEYS.SHEET_URL);
+        document.getElementById("sheetUrlInput").value = savedUrl !== null ? savedUrl : DEFAULT_SHEET_URL;
+        document.getElementById("saveTargetSelect").value = localStorage.getItem(STORAGE_KEYS.SAVE_TARGET) || "local_and_sheet";
+        document.getElementById("fastModeCheckbox").checked = localStorage.getItem(STORAGE_KEYS.FAST_MODE) !== "false";
+        document.getElementById("soundAlertCheckbox").checked = localStorage.getItem(STORAGE_KEYS.SOUND_ALERT) !== "false";
+
+        const savedFacing = localStorage.getItem(STORAGE_KEYS.CAMERA_FACING);
+        if (savedFacing === "user" || savedFacing === "environment") {
+            currentFacingMode = savedFacing;
+        }
+
+        const savedFileName = localStorage.getItem(STORAGE_KEYS.FILE_NAME);
+        if (savedFileName) {
+            document.getElementById("localFileStatus").textContent = `ملف التخزين في الجهاز: ${savedFileName} (اضغط إنشاء/اختيار لإعادة الربط عند الحاجة)`;
+        }
+
+        applyUrlLockState(localStorage.getItem(STORAGE_KEYS.URL_LOCKED) === "true");
+        invoices = deduplicateList(invoices);
+        persistInvoices();
+        updateModeBadge();
+        renderAll();
+
+        // تحميل قائمة الكاميرات المتاحة مع استرجاع الكاميرا المحفوظة ومحاولة التشغيل التلقائي
+        refreshCameraList().then(() => {
+            startCamera(true);
+        });
+
+        // مربع قارئ الباركود: يفكّك البيانات ويوزعها على المربعات ويترك رقم الفاتورة فارغاً للإدخال اليدوي
+        const scannerInput = document.getElementById("barcodeScannerInput");
+        if (scannerInput) {
+            scannerInput.addEventListener("input", () => {
+                clearTimeout(scanInputTimer);
+                const val = scannerInput.value.trim();
+                if (!val) return;
+                scanInputTimer = setTimeout(() => {
+                    distributeBarcodeToFields(val);
+                    scannerInput.value = "";
+                }, 220);
+            });
+            scannerInput.addEventListener("keydown", (e) => {
+                if (e.key === "Enter") {
+                    e.preventDefault();
+                    clearTimeout(scanInputTimer);
+                    const val = scannerInput.value.trim();
+                    if (!val) return;
+                    distributeBarcodeToFields(val);
+                    scannerInput.value = "";
+                }
+            });
+            scannerInput.focus();
+        }
+    }
+
+    // توزيع بيانات الباركود على المربعات مع ترك مربع رقم الفاتورة فارغاً للإدخال اليدوي
+    function distributeBarcodeToFields(rawText) {
+        const parsed = parseBarcodePayload(rawText);
+        document.getElementById("invoiceCodeInput").value = parsed.code;
+        document.getElementById("invoiceNumberInput").value = "";
+        document.getElementById("invoiceSellerInput").value = parsed.sellerName || "";
+        document.getElementById("invoiceTaxIdInput").value = parsed.taxNumber || "";
+        document.getElementById("invoiceAmountInput").value = parsed.total > 0 ? parsed.total.toFixed(2) : "";
+        document.getElementById("invoiceTaxInput").value = parsed.tax > 0 ? parsed.tax.toFixed(2) : "";
+        playBeep("success");
+        setStatus("invoiceStatus", "تم توزيع البيانات تلقائياً. أدخل رقم الفاتورة يدوياً ثم اضغط حفظ الفاتورة.");
+        document.getElementById("invoiceNumberInput").focus();
+    }
+
+    function savePreferences() {
+        localStorage.setItem(STORAGE_KEYS.FAST_MODE, String(document.getElementById("fastModeCheckbox").checked));
+        localStorage.setItem(STORAGE_KEYS.SOUND_ALERT, String(document.getElementById("soundAlertCheckbox").checked));
+    }
+
+    function autoSaveSettings() {
+        localStorage.setItem(STORAGE_KEYS.SHEET_URL, document.getElementById("sheetUrlInput").value.trim());
+        localStorage.setItem(STORAGE_KEYS.SAVE_TARGET, document.getElementById("saveTargetSelect").value);
+        updateModeBadge();
+    }
+
+    function playBeep(type = "success") {
+        if (!document.getElementById("soundAlertCheckbox").checked) return;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type === "success" ? "sine" : "sawtooth";
+            osc.frequency.value = type === "success" ? 880 : 260;
+            gain.gain.value = 0.08;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            setTimeout(() => { osc.stop(); ctx.close(); }, 140);
+        } catch {}
+    }
+
+    function applyUrlLockState(locked) {
+        const input = document.getElementById("sheetUrlInput");
+        const btn = document.getElementById("toggleLockBtn");
+        const hint = document.getElementById("urlLockHint");
+        input.disabled = locked;
+        btn.textContent = locked ? "🔓 فتح التغيير" : "🔒 إغلاق التغيير";
+        hint.textContent = locked ? "حالة الرابط: مغلق" : "حالة الرابط: مفتوح للتعديل";
+        localStorage.setItem(STORAGE_KEYS.URL_LOCKED, String(locked));
+    }
+
+    function toggleUrlLock() {
+        applyUrlLockState(localStorage.getItem(STORAGE_KEYS.URL_LOCKED) !== "true");
+    }
+
+    function saveSheetSettings() {
+        localStorage.setItem(STORAGE_KEYS.SHEET_URL, document.getElementById("sheetUrlInput").value.trim());
+        localStorage.setItem(STORAGE_KEYS.SAVE_TARGET, document.getElementById("saveTargetSelect").value);
+        updateModeBadge();
+        setStatus("settingsStatus", "تم حفظ إعدادات الربط والتخزين بشكل دائم.");
+    }
+
+    function updateModeBadge() {
+        const target = document.getElementById("saveTargetSelect").value;
+        const url = document.getElementById("sheetUrlInput").value.trim();
+        document.getElementById("storageModeBadge").textContent =
+            (target === "local_and_sheet" && url) ? "الوضع: تخزين محلي + Google Sheets" : "الوضع: تخزين محلي نشط";
+    }
+
+    async function chooseLocalStorageFile() {
+        try {
+            if (window.showSaveFilePicker) {
+                fileHandle = await window.showSaveFilePicker({
+                    suggestedName: "invoices_storage.json",
+                    types: [{ description: "JSON Files", accept: { "application/json": [".json"] } }]
+                });
+                localStorage.setItem(STORAGE_KEYS.FILE_NAME, fileHandle.name);
+                document.getElementById("localFileStatus").textContent = `ملف التخزين في الجهاز: ${fileHandle.name} (متصل)`;
+                await writeInvoicesToLinkedFile();
+                setStatus("settingsStatus", "تم إنشاء/ربط ملف التخزين في مجلد الملفات بنجاح.");
+            } else {
+                downloadInvoicesBackupFile();
+                setStatus("settingsStatus", "تم تنزيل ملف التخزين في مجلد التنزيلات/الملفات.");
+            }
+        } catch {}
+    }
+
+    async function writeInvoicesToLinkedFile() {
+        if (!fileHandle) return;
+        try {
+            const writable = await fileHandle.createWritable();
+            await writable.write(JSON.stringify(invoices, null, 2));
+            await writable.close();
+        } catch {}
+    }
+
+    function downloadInvoicesBackupFile() {
+        const blob = new Blob([JSON.stringify(invoices, null, 2)], { type: "application/json" });
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `invoices_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    function requestPinAction(actionType, invoiceId = null) {
+        pendingPinAction = actionType;
+        pendingDeleteId = invoiceId;
+        const labels = {
+            clear_local: "أدخل الرمز 000 لتفريغ السجل المحلي:",
+            unlink_file: "أدخل الرمز 000 لإلغاء ربط الملف:",
+            backup_file: "أدخل الرمز 000 لحفظ نسخة كملف:",
+            delete_invoice: "أدخل الرمز 000 لحذف الفاتورة:"
+        };
+        document.getElementById("pinActionLabel").textContent = labels[actionType] || "أدخل الرمز 000 للتأكيد:";
+        const box = document.getElementById("pinConfirmBox");
+        box.classList.add("active");
+        const input = document.getElementById("pinCodeInput");
+        input.value = "";
+        input.focus();
+    }
+
+    function cancelPinAction() {
+        pendingPinAction = null;
+        pendingDeleteId = null;
+        document.getElementById("pinConfirmBox").classList.remove("active");
+        document.getElementById("pinCodeInput").value = "";
+    }
+
+    async function confirmPinAction() {
+        const entered = document.getElementById("pinCodeInput").value.trim();
+        if (entered !== REQUIRED_PIN) {
+            playBeep("error");
+            setStatus("invoiceStatus", "الرمز غير صحيح. الرمز المطلوب هو 000.");
+            return;
+        }
+        const action = pendingPinAction;
+        const delId = pendingDeleteId;
+        cancelPinAction();
+
+        if (action === "clear_local") {
+            invoices = [];
+            await persistInvoices();
+            renderAll();
+            setStatus("invoiceStatus", "تم تفريغ البيانات المحلية بنجاح.");
+        } else if (action === "unlink_file") {
+            fileHandle = null;
+            localStorage.removeItem(STORAGE_KEYS.FILE_NAME);
+            document.getElementById("localFileStatus").textContent = "ملف التخزين في الجهاز: تم إلغاء الربط";
+            setStatus("settingsStatus", "تم إلغاء ربط ملف التخزين المحلي.");
+        } else if (action === "backup_file") {
+            downloadInvoicesBackupFile();
+            setStatus("settingsStatus", "تم حفظ نسخة احتياطية كملف في جهازك.");
+        } else if (action === "delete_invoice" && delId) {
+            invoices = invoices.filter(x => x.id !== delId);
+            await persistInvoices();
+            renderAll();
+            setStatus("invoiceStatus", "تم حذف الفاتورة.");
+        }
+    }
+
+    function extractInvoiceOrRefFromText(text) {
+        const re = /(?:invoice[\s_#-]*no|invoice[\s_#-]*number|inv[\s_#-]*no|inv[\s_#-]*id|inv|ref[\s_#-]*no|ref[\s_#-]*id|reference|رقم\s*الفاتورة|رقم\s*المرجع|مرجع|فاتورة)[\s:=#-]*([A-Za-z0-9\-\/_]+)/i;
+        const m = String(text || "").match(re);
+        return (m && m[1]) ? m[1].trim() : "";
+    }
+
+    function parseBarcodePayload(rawText) {
+        const text = String(rawText || "").trim();
+        let sellerName = "", taxNumber = "", invoiceNumber = "";
+        let total = 0, tax = 0;
+
+        if (/^[A-Za-z0-9+/=]{20,}$/.test(text.replace(/\s+/g, ""))) {
+            try {
+                const binary = atob(text.replace(/\s+/g, ""));
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const decoder = new TextDecoder("utf-8");
+                const tags = {};
+                let idx = 0;
+                while (idx + 1 < bytes.length) {
+                    const tag = bytes[idx], len = bytes[idx + 1];
+                    idx += 2;
+                    if (idx + len > bytes.length) break;
+                    tags[tag] = decoder.decode(bytes.slice(idx, idx + len));
+                    idx += len;
+                }
+                if (tags[1]) sellerName = tags[1].trim();
+                if (tags[2]) taxNumber = tags[2].trim();
+                if (tags[4]) total = parseFloat(tags[4]) || 0;
+                if (tags[5]) tax = parseFloat(tags[5]) || 0;
+                if (tags[6]) invoiceNumber = tags[6].trim();
+            } catch {}
+        }
+
+        if (!invoiceNumber) invoiceNumber = extractInvoiceOrRefFromText(text);
+        return { code: text, invoiceNumber, sellerName, taxNumber, total, tax };
+    }
+
+    // جلب قائمة الكاميرات المتاحة في الجهاز وتعبئتها مع استرجاع الاختيار المحفوظ
+    async function refreshCameraList() {
+        try {
+            if (!window.Html5Qrcode) return;
+            const devices = await Html5Qrcode.getCameras();
+            availableCameras = Array.isArray(devices) ? devices : [];
+            const select = document.getElementById("cameraSelect");
+            if (!select) return;
+            const savedCamId = localStorage.getItem(STORAGE_KEYS.CAMERA_ID) || "";
+            const currentVal = select.value || savedCamId;
+            select.innerHTML = `<option value="">تلقائي (الخلفية أولاً)</option>` +
+                availableCameras.map((cam, idx) =>
+                    `<option value="${escapeHtml(cam.id)}">${escapeHtml(cam.label || ("كاميرا " + (idx + 1)))}</option>`
+                ).join("");
+            if (currentVal && availableCameras.some(c => c.id === currentVal)) {
+                select.value = currentVal;
+            }
+        } catch {}
+    }
+
+    // تشغيل الكاميرا مع آلية احتياطية ذكية بين الكاميرا الخلفية والأمامية ومعرّف الكاميرا
+    async function startCamera(isAutoStart = false) {
+        if (isCameraRunning) return;
+        if (!window.Html5Qrcode) {
+            setStatus("scannerStatus", "مكتبة قراءة الكاميرا قيد التحميل، أعد المحاولة خلال لحظة.");
+            return;
+        }
+
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("qr-reader");
+        }
+
+        const scanConfig = {
+            fps: 12,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+                const edge = Math.max(160, Math.min(260, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72)));
+                return { width: edge, height: Math.floor(edge * 0.75) };
+            },
+            aspectRatio: 1.333334,
+            rememberLastUsedCamera: true
+        };
+
+        const selectedDeviceId = document.getElementById("cameraSelect")?.value || localStorage.getItem(STORAGE_KEYS.CAMERA_ID) || "";
+        const attempts = [];
+
+        if (selectedDeviceId) {
+            attempts.push(selectedDeviceId);
+        } else {
+            attempts.push({ facingMode: currentFacingMode });
+            const altFacing = currentFacingMode === "environment" ? "user" : "environment";
+            attempts.push({ facingMode: altFacing });
+        }
+
+        if (availableCameras.length === 0) {
+            await refreshCameraList();
+        }
+        if (availableCameras.length > 0) {
+            const backCam = availableCameras.find(c => /back|rear|environment|خلف/i.test(c.label || ""));
+            if (backCam && !attempts.includes(backCam.id)) attempts.push(backCam.id);
+            if (!attempts.includes(availableCameras[0].id)) attempts.push(availableCameras[0].id);
+        }
+
+        let lastError = null;
+        for (const source of attempts) {
+            try {
+                await html5QrCode.start(source, scanConfig, onScanSuccess, () => {});
+                isCameraRunning = true;
+                await refreshCameraList();
+                setStatus("scannerStatus", "📷 الكاميرا تعمل الآن في وضع المسح المستمر...");
+                return;
+            } catch (err) {
+                lastError = err;
+            }
+        }
+
+        isCameraRunning = false;
+        const errText = String(lastError?.message || lastError || "");
+        if (/NotAllowedError|Permission/i.test(errText)) {
+            setStatus("scannerStatus", "تم رفض إذن الكاميرا من المتصفح. اسمح بالوصول للكاميرا من إعدادات المتصفح أو استخدم زر 📸 تصوير فاتورة.");
+        } else if (/NotFoundError|Requested device not found/i.test(errText)) {
+            setStatus("scannerStatus", "لم يتم العثور على كاميرا متصلة. يمكنك استخدام زر 🖼️ إرفاق صورة باركود.");
+        } else if (!isAutoStart) {
+            setStatus("scannerStatus", "تعذر فتح الكاميرا مباشرة؛ يمكنك الضغط على 📸 تصوير فاتورة بالكاميرا أو 🖼️ إرفاق صورة.");
+        }
+    }
+
+    // التبديل السريع بين الكاميرا الخلفية والأمامية وحفظ الاختيار
+    async function switchCameraFacing() {
+        currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+        localStorage.setItem(STORAGE_KEYS.CAMERA_FACING, currentFacingMode);
+        localStorage.removeItem(STORAGE_KEYS.CAMERA_ID);
+        const select = document.getElementById("cameraSelect");
+        if (select) select.value = "";
+        if (isCameraRunning) {
+            await stopCamera(true);
+        }
+        await startCamera(false);
+    }
+
+    // تغيير الكاميرا عند الاختيار من القائمة المنسدلة وحفظها
+    async function onCameraSelectChange() {
+        const selectedId = document.getElementById("cameraSelect")?.value || "";
+        localStorage.setItem(STORAGE_KEYS.CAMERA_ID, selectedId);
+        if (isCameraRunning) {
+            await stopCamera(true);
+        }
+        await startCamera(false);
+    }
+
+    async function stopCamera(silent = false) {
+        if (!html5QrCode || !isCameraRunning) return;
+        try {
+            await html5QrCode.stop();
+        } catch {}
+        isCameraRunning = false;
+        if (!silent) {
+            setStatus("scannerStatus", "تم إيقاف الكاميرا.");
+        }
+    }
+
+    async function onScanSuccess(decodedText) {
+        const clean = String(decodedText || "").trim();
+        const nowMs = Date.now();
+        if (!clean || isProcessingScan || (clean === lastScannedText && nowMs - lastScannedTime < 2000)) return;
+        isProcessingScan = true;
+        lastScannedText = clean;
+        lastScannedTime = nowMs;
+
+        distributeBarcodeToFields(clean);
+        setStatus("scannerStatus", "تمت قراءة الباركود وتوزيع البيانات. أدخل رقم الفاتورة يدوياً ثم اضغط حفظ.");
+        setTimeout(() => { isProcessingScan = false; }, 700);
+    }
+
+    async function handleImageUpload(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        try {
+            if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
+            const decodedText = await html5QrCode.scanFile(file, true);
+            await onScanSuccess(decodedText);
+        } catch {
+            playBeep("error");
+            setStatus("scannerStatus", "لم يتم التعرف على باركود واضح في الصورة.");
+        } finally {
+            event.target.value = "";
+        }
+    }
+
+    function normalizeCode(c) { return String(c || "").trim().toLowerCase(); }
+    function isDuplicateInvoice(c) { return invoices.some(x => normalizeCode(x.code) === normalizeCode(c)); }
+
+    function deduplicateList(list) {
+        const seen = new Set();
+        return list.filter(item => {
+            const k = normalizeCode(item.code);
+            if (!k || seen.has(k)) return false;
+            seen.add(k);
+            return true;
+        });
+    }
+
+    async function removeAllDuplicates() {
+        const before = invoices.length;
+        invoices = deduplicateList(invoices);
+        const diff = before - invoices.length;
+        if (diff > 0) {
+            removedDupesCount += diff;
+            localStorage.setItem(STORAGE_KEYS.REMOVED_DUPES, String(removedDupesCount));
+            await persistInvoices();
+            renderAll();
+            setStatus("invoiceStatus", `تم حذف ${diff} فاتورة متكررة.`);
+        }
+    }
+
+    async function saveInvoiceRecord({ code, invoiceNumber = "", sellerName = "", taxNumber = "", total = 0, tax = 0 }) {
+        const cleanCode = String(code || "").trim();
+        if (!cleanCode) return;
+
+        if (isDuplicateInvoice(cleanCode)) {
+            removedDupesCount += 1;
+            localStorage.setItem(STORAGE_KEYS.REMOVED_DUPES, String(removedDupesCount));
+            renderStats();
+            playBeep("error");
+            setStatus("invoiceStatus", `تم تجاهل الفاتورة المكررة (${cleanCode}).`);
+            resetFormInputs();
+            return;
+        }
+
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        const cleanInvoiceNumber = String(invoiceNumber || "").trim();
+        const record = {
+            id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            code: cleanCode,
+            invoiceNumber: cleanInvoiceNumber,
+            sellerName: String(sellerName || "").trim(),
+            taxNumber: String(taxNumber || "").trim(),
+            date: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`,
+            time: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+            fullTimestamp: now.toISOString(),
+            tax: Number(tax) || 0,
+            total: Number(total) || 0,
+            amount: Number(total) || 0,
+            extra1: cleanInvoiceNumber,
+            createdAt: now.toLocaleString("ar-SA")
+        };
+
+        invoices.unshift(record);
+        await persistInvoices();
+        renderAll();
+        playBeep("success");
+        resetFormInputs();
+
+        const target = document.getElementById("saveTargetSelect").value;
+        const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        if (target === "local_and_sheet" && sheetUrl) {
+            await sendToGoogleSheet(sheetUrl, { action: "add", invoice: record });
+        }
+    }
+
+    function resetFormInputs() {
+        ["barcodeScannerInput", "invoiceCodeInput", "invoiceNumberInput", "invoiceSellerInput", "invoiceTaxIdInput", "invoiceAmountInput", "invoiceTaxInput"]
+            .forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.value = "";
+            });
+        if (!isCameraRunning) {
+            const scannerInput = document.getElementById("barcodeScannerInput");
+            if (scannerInput) scannerInput.focus();
+        }
+    }
+
+    async function handleAddInvoice(e) {
+        e.preventDefault();
+        await saveInvoiceRecord({
+            code: document.getElementById("invoiceCodeInput").value.trim(),
+            invoiceNumber: document.getElementById("invoiceNumberInput").value.trim(),
+            sellerName: document.getElementById("invoiceSellerInput").value.trim(),
+            taxNumber: document.getElementById("invoiceTaxIdInput").value.trim(),
+            total: parseFloat(document.getElementById("invoiceAmountInput").value) || 0,
+            tax: parseFloat(document.getElementById("invoiceTaxInput").value) || 0
+        });
+    }
+
+    async function persistInvoices() {
+        localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
+        await writeInvoicesToLinkedFile();
+    }
+
+    async function sendToGoogleSheet(url, payload) {
+        try {
+            await fetch(url, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+            setStatus("invoiceStatus", "تم الحفظ محلياً وإرسال البيانات إلى Google Sheets.");
+        } catch {
+            setStatus("invoiceStatus", "تم الحفظ محلياً فقط.");
+        }
+    }
+
+    async function syncAllToSheet() {
+        const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        if (!sheetUrl) return;
+        await sendToGoogleSheet(sheetUrl, { action: "sync_all", invoices });
+    }
+
+    function renderStats() {
+        const sumAmt = invoices.reduce((a, x) => a + (Number(x.amount ?? x.total) || 0), 0);
+        const sumTax = invoices.reduce((a, x) => a + (Number(x.tax) || 0), 0);
+        document.getElementById("countInvoices").textContent = String(invoices.length);
+        document.getElementById("sumAmounts").textContent = sumAmt.toFixed(2);
+        document.getElementById("sumTaxes").textContent = sumTax.toFixed(2);
+        document.getElementById("countRemovedDupes").textContent = String(removedDupesCount);
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById("invoicesTableBody");
+        const mobileWrap = document.getElementById("invoicesMobileCards");
+        if (!invoices.length) {
+            tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:#94a3b8;">لا توجد فواتير محفوظة حالياً</td></tr>`;
+            mobileWrap.innerHTML = `<div style="text-align:center;color:#94a3b8;padding:14px;">لا توجد فواتير محفوظة حالياً</div>`;
+            return;
+        }
+        tbody.innerHTML = invoices.map((item, i) => `
+            <tr>
+                <td>${i + 1}</td>
+                <td class="code-cell">${escapeHtml(item.code)}</td>
+                <td>${escapeHtml(item.invoiceNumber || "-")}</td>
+                <td>${escapeHtml(item.sellerName || "-")}</td>
+                <td>${escapeHtml(item.taxNumber || "-")}</td>
+                <td>${(Number(item.amount ?? item.total) || 0).toFixed(2)}</td>
+                <td>${(Number(item.tax) || 0).toFixed(2)}</td>
+                <td>${escapeHtml(item.createdAt || "")}</td>
+                <td><button type="button" class="btn-danger" onclick="requestPinAction('delete_invoice', '${item.id}')">حذف</button></td>
+            </tr>
+        `).join("");
+
+        mobileWrap.innerHTML = invoices.map((item, i) => `
+            <div class="inv-card">
+                <div class="inv-card-top">
+                    <strong>#${i + 1} ${item.invoiceNumber ? "- " + escapeHtml(item.invoiceNumber) : ""}</strong>
+                    <button type="button" class="btn-danger" style="padding:6px 10px;min-height:34px;" onclick="requestPinAction('delete_invoice', '${item.id}')">حذف</button>
+                </div>
+                <div class="inv-code-scroll">${escapeHtml(item.code)}</div>
+                <div class="inv-row"><span>البائع:</span><strong>${escapeHtml(item.sellerName || "-")}</strong></div>
+                <div class="inv-row"><span>الرقم الضريبي:</span><span>${escapeHtml(item.taxNumber || "-")}</span></div>
+                <div class="inv-row"><span>المبلغ / الضريبة:</span><strong>${(Number(item.amount ?? item.total) || 0).toFixed(2)} / ${(Number(item.tax) || 0).toFixed(2)}</strong></div>
+                <div class="inv-row"><span>الوقت:</span><span>${escapeHtml(item.createdAt || "")}</span></div>
+            </div>
+        `).join("");
+    }
+
+    function renderAll() { renderStats(); renderTable(); }
+    function setStatus(id, msg) { const el = document.getElementById(id); if (el) el.textContent = msg; }
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("DOMContentLoaded", loadState);
+</script>
+</body>
+</html>
