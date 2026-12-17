@@ -1,0 +1,14 @@
+{
+  "name": "قارئ الفواتير والباركود ZATCA",
+  "short_name": "قارئ الفواتير",
+  "description": "تطبيق قراءة باركود الفواتير وZATCA QR ومزامنة Google Sheets",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "window-controls-overlay"],
+  "orientation": "any",
+  "background_color": "#0f172a",
+  "theme_color": "#10b981",
+  "dir": "rtl",
+  "lang": "ar"
+}
