@@ -1,0 +1,2396 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#10b981">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="قارئ الفواتير">
+    <title>قارئ الفواتير والباركود - ZATCA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <link id="dynamicManifest" rel="manifest" href="https://waddah3546-svg.github.io/-/manifest.json">
+    <link id="appleTouchIcon" rel="apple-touch-icon">
+    <link id="faviconIcon" rel="icon" type="image/png">
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        /* Theme tokens & base responsive layout */
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --card-2: #0b1220;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --primary: #10b981;
+            --danger: #ef4444;
+            --warning: #f59e0b;
+            --info: #3b82f6;
+            --border: #334155;
+            --excel-header: #1e3a2f;
+            --excel-border: #334155;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: "Inter", "Segoe UI", Tahoma, Arial, sans-serif;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            min-height: 100dvh;
+            max-width: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+            background: var(--bg);
+            color: var(--text);
+            -webkit-text-size-adjust: 100%;
+        }
+
+        body {
+            padding: 8px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .desktop-two-col {
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        @media (min-width: 960px) {
+            body { padding: 16px 20px; }
+            .desktop-two-col {
+                display: grid;
+                grid-template-columns: 1.05fr 1fr;
+                gap: 12px;
+                align-items: start;
+            }
+        }
+
+        /* Top 8-tile quick toolbar */
+        .quick-toolbar {
+            display: grid;
+            grid-template-columns: repeat(4, minmax(0, 1fr));
+            gap: 6px;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 6px;
+            width: 100%;
+        }
+
+        @media (min-width: 769px) {
+            .quick-toolbar {
+                grid-template-columns: repeat(8, minmax(0, 1fr));
+                padding: 8px;
+                gap: 8px;
+            }
+        }
+
+        .q-tile {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 3px;
+            min-height: 58px;
+            padding: 7px 4px;
+            border-radius: 12px;
+            border: 1px solid var(--border);
+            background: var(--card-2);
+            color: #f8fafc;
+            font-size: 0.72rem;
+            font-weight: 700;
+            cursor: pointer;
+            text-align: center;
+            line-height: 1.15;
+            touch-action: manipulation;
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+
+        .q-tile:active { transform: scale(0.95); }
+        .q-tile .q-ico { font-size: 1.15rem; line-height: 1; }
+        .q-tile.q-primary { background: rgba(16, 185, 129, 0.22); border-color: #10b981; color: #6ee7b7; }
+        .q-tile.q-warning { background: rgba(245, 158, 11, 0.2); border-color: #f59e0b; color: #fcd34d; }
+        .q-tile.q-danger { background: rgba(239, 68, 68, 0.2); border-color: #ef4444; color: #fca5a5; }
+        .q-tile.q-info { background: rgba(59, 130, 246, 0.2); border-color: #3b82f6; color: #93c5fd; }
+        .q-tile.q-teal { background: rgba(13, 148, 136, 0.22); border-color: #14b8a6; color: #5eead4; }
+        .q-tile.q-off { opacity: 0.55; }
+        .q-tile input[type="file"] { display: none; }
+
+        /* Branch banner */
+        .branch-banner {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 8px 12px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.82rem;
+        }
+
+        .branch-pill {
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.45);
+            color: #6ee7b7;
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        .header {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .brand h1 { margin: 0; font-size: 1.05rem; }
+        .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.8rem; }
+        .header-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+
+        .badge {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.4);
+            color: #6ee7b7;
+            padding: 6px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+        }
+
+        .card {
+            width: 100%;
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 12px 14px;
+            box-shadow: 0 4px 16px rgba(2, 6, 23, 0.25);
+        }
+
+        .card-title { margin: 0 0 10px; font-size: 0.95rem; color: #e2e8f0; }
+
+        .row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .grid-2 {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 10px;
+        }
+
+        input, select {
+            background: var(--card-2);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 9px 12px;
+            font-size: 0.88rem;
+            min-height: 40px;
+            flex: 1 1 150px;
+            min-width: 0;
+        }
+
+        button, .file-upload-btn {
+            border: none;
+            border-radius: 10px;
+            padding: 9px 13px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            min-height: 40px;
+            color: #fff;
+            transition: transform 0.12s ease, filter 0.12s ease;
+        }
+
+        button:active, .file-upload-btn:active { transform: scale(0.97); }
+        .btn-primary { background: var(--primary); color: #052e16; }
+        .btn-warning { background: var(--warning); color: #271700; }
+        .btn-danger { background: var(--danger); color: #fff; }
+        .btn-info { background: var(--info); color: #fff; }
+        .btn-muted { background: #334155; color: #f8fafc; }
+        .btn-install { background: linear-gradient(135deg, #10b981, #059669); color: #fff; }
+
+        .scanner-box {
+            background: var(--card-2);
+            border: 1px dashed #475569;
+            border-radius: 12px;
+            padding: 8px;
+        }
+
+        #qr-reader { width: 100%; border-radius: 10px; overflow: hidden; }
+        .small-note { color: var(--muted); font-size: 0.76rem; margin-top: 6px; line-height: 1.5; }
+        .status-msg { margin-top: 8px; font-size: 0.82rem; font-weight: 600; color: #34d399; min-height: 20px; }
+
+        .pin-box {
+            display: none;
+            margin-top: 10px;
+            padding: 10px;
+            border-radius: 10px;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.45);
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .pin-box.active { display: flex; }
+
+        .stats {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .stat {
+            background: var(--card-2);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 8px 6px;
+            text-align: center;
+        }
+
+        .stat .label { color: var(--muted); font-size: 0.7rem; }
+        .stat .val { font-size: 0.98rem; font-weight: 800; margin-top: 2px; color: #34d399; }
+
+        .excel-wrap {
+            width: 100%;
+            overflow-x: auto;
+            overflow-y: visible;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 8px;
+            border: 1px solid var(--excel-border);
+            background: #0b1220;
+        }
+
+        table.excel-table {
+            width: 100%;
+            min-width: 840px;
+            border-collapse: collapse;
+            font-size: 0.78rem;
+            font-variant-numeric: tabular-nums;
+        }
+
+        table.excel-table th, table.excel-table td {
+            border: 1px solid var(--excel-border);
+            padding: 6px 8px;
+            text-align: right;
+            white-space: nowrap;
+        }
+
+        table.excel-table thead th {
+            background: var(--excel-header);
+            color: #d1fae5;
+            position: sticky;
+            top: 0;
+            z-index: 5;
+            font-weight: 700;
+            border-bottom: 2px solid #10b981;
+        }
+
+        table.excel-table tbody tr:nth-child(even) { background: rgba(255, 255, 255, 0.03); }
+        table.excel-table tbody tr:hover { background: rgba(16, 185, 129, 0.1); }
+
+        table.excel-table td.row-num {
+            background: #111827;
+            color: #94a3b8;
+            text-align: center;
+            font-weight: 700;
+            width: 36px;
+        }
+
+        table.excel-table td.code-cell {
+            max-width: 180px;
+            overflow-x: auto;
+            color: #38bdf8;
+        }
+
+        .filter-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .filter-grid input, .filter-grid select {
+            min-width: 0;
+            min-height: 38px;
+            padding: 6px 10px;
+            font-size: 0.82rem;
+        }
+
+        .excel-actions {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .excel-actions button {
+            min-height: 38px;
+            padding: 6px 10px;
+            font-size: 0.8rem;
+        }
+
+        /* Fast Work modal */
+        .fast-work-modal {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(2, 6, 23, 0.88);
+            z-index: 120;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow-y: auto;
+        }
+
+        .fast-work-modal.active { display: flex; }
+
+        .fast-work-sheet {
+            width: 100%;
+            max-width: 540px;
+            min-height: auto;
+            max-height: 90dvh;
+            overflow-y: auto;
+            -webkit-overflow-scrolling: touch;
+            background: #0f172a;
+            border: 1px solid #10b981;
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin: auto;
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+        }
+
+        .sheet-drag-handle {
+            width: 44px;
+            height: 5px;
+            border-radius: 999px;
+            background: #475569;
+            margin: 0 auto 4px;
+            touch-action: none;
+        }
+
+        .fast-preview-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            background: #0b1220;
+            border: 1px solid #334155;
+            border-radius: 12px;
+            padding: 10px;
+        }
+
+        .fast-field {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .fast-field label {
+            font-size: 0.72rem;
+            color: #94a3b8;
+            font-weight: 700;
+        }
+
+        .fast-field input {
+            min-height: 36px;
+            padding: 6px 10px;
+            font-size: 0.84rem;
+        }
+
+        /* Trash bin */
+        .trash-box {
+            margin-top: 10px;
+            background: rgba(239, 68, 68, 0.08);
+            border: 1px solid rgba(239, 68, 68, 0.35);
+            border-radius: 12px;
+            padding: 10px;
+            display: none;
+        }
+
+        .trash-box.active { display: block; }
+
+        .trash-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            flex-wrap: wrap;
+            background: #0b1220;
+            border: 1px solid #334155;
+            border-radius: 8px;
+            padding: 8px 10px;
+            margin-top: 6px;
+            font-size: 0.78rem;
+        }
+
+        @media (max-width: 768px) {
+            body { padding: 6px; padding-bottom: 24px; }
+            .card, .header, .branch-banner { padding: 10px; border-radius: 12px; width: 100%; }
+            .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .fast-preview-grid { grid-template-columns: minmax(0, 1fr); }
+            .fast-field [style*="grid-column: span 2"] { grid-column: auto !important; }
+            input, select { font-size: 16px; min-height: 42px; width: 100%; }
+            button, .file-upload-btn { min-height: 42px; padding: 9px 10px; font-size: 0.84rem; }
+            table.excel-table { min-width: 700px; }
+            .row > input, .row > select, .row > button, .row > label {
+                width: 100%;
+                flex: 1 1 100%;
+                justify-content: center;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="container">
+    <!-- 1. Top 8-tile quick toolbar -->
+    <div class="quick-toolbar">
+        <button type="button" class="q-tile q-primary" onclick="startCamera()">
+            <span class="q-ico">📷</span><span>تشغيل</span>
+        </button>
+        <button type="button" class="q-tile q-warning" onclick="switchCameraFacing()">
+            <span class="q-ico">🔄</span><span>تبديل</span>
+        </button>
+        <button type="button" class="q-tile q-danger" onclick="stopCamera()">
+            <span class="q-ico">⏹️</span><span>إيقاف</span>
+        </button>
+        <label class="q-tile q-teal">
+            <span class="q-ico">📸</span><span>تصوير</span>
+            <input type="file" id="directCameraCaptureInput" accept="image/*" capture="environment" onchange="handleImageUpload(event)">
+        </label>
+        <label class="q-tile q-info">
+            <span class="q-ico">🖼️</span><span>صورة</span>
+            <input type="file" id="barcodeImageInput" accept="image/*" onchange="handleImageUpload(event)">
+        </label>
+        <button type="button" class="q-tile q-primary" id="fastModeTile" onclick="openFastWorkModal()">
+            <span class="q-ico">⚡</span><span>شغل سريع</span>
+        </button>
+        <button type="button" class="q-tile q-info" id="soundTile" onclick="toggleQuickPref('sound')">
+            <span class="q-ico">🔊</span><span id="soundTileLabel">صوت: يعمل</span>
+        </button>
+        <button type="button" class="q-tile" id="toggleMoreBtn" onclick="toggleMoreSection()">
+            <span class="q-ico">☰</span><span>المزيد</span>
+        </button>
+    </div>
+
+    <!-- 2. Branch banner & quick controls -->
+    <div class="branch-banner">
+        <div>
+            <span style="color:#94a3b8;">الفرع الحالي:</span>
+            <span class="branch-pill" id="currentBranchBadge">الفرع الرئيسي</span>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn-primary" style="min-height:34px; padding:4px 12px; font-size:0.78rem;" onclick="openFastWorkModal()">⚡ نافذة الشغل السريع</button>
+            <button type="button" class="btn-muted" style="min-height:34px; padding:4px 10px; font-size:0.78rem;" onclick="focusBranchSettings()">🏢 اسم الفرع</button>
+            <button type="button" class="btn-danger" style="min-height:34px; padding:4px 10px; font-size:0.78rem;" onclick="toggleTrashBox()">🗑️ المهملات (<span id="trashCountBadge">0</span>)</button>
+        </div>
+    </div>
+
+    <!-- 3. Fast Work modal -->
+    <div class="fast-work-modal" id="fastWorkModal">
+        <div class="fast-work-sheet" id="fastWorkSheet">
+            <div class="sheet-drag-handle" id="fastSheetHandle" title="اسحب لأسفل للإغلاق"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+                <h3 style="margin:0; font-size:0.98rem; color:#34d399;">⚡ الشغل السريع للفواتير</h3>
+                <button type="button" class="btn-muted" style="min-height:32px; padding:4px 10px; font-size:0.76rem;" onclick="closeFastWorkModal()">إغلاق</button>
+            </div>
+
+            <div class="row">
+                <input type="text" id="fastBarcodeInput" placeholder="أدخل أو امسح الباركود / QR هنا..." oninput="onFastBarcodeInput()">
+                <button type="button" class="btn-primary" style="min-height:38px;" onclick="startCamera()">📷 الكاميرا</button>
+                <label class="file-upload-btn" style="background:#0d9488; min-height:38px;">
+                    📸 تصوير
+                    <input type="file" accept="image/*" capture="environment" style="display:none" onchange="handleImageUpload(event)">
+                </label>
+            </div>
+            <div class="row" style="margin-top:2px;">
+                <button type="button" class="btn-primary" style="flex:2;" onclick="saveFromFastWork()">✅ حفظ الفاتورة</button>
+                <div style="display:flex; align-items:center; gap:6px; background:#0b1220; border:1px solid #334155; border-radius:10px; padding:4px 8px; flex:0 1 auto;">
+                    <span style="font-size:0.72rem; color:#94a3b8; font-weight:700; white-space:nowrap;">🕒 وقت الفاتورة</span>
+                    <input type="time" id="fastTimeInline" step="1" title="وقت الفاتورة" style="min-height:32px; padding:4px 6px; font-size:0.78rem; width:auto; flex:0 1 auto;" onchange="syncFastTimeFields('inline')">
+                </div>
+                <button type="button" class="btn-muted" style="flex:0 1 auto;" onclick="clearFastWorkFields()">تفريغ</button>
+            </div>
+
+            <div class="fast-preview-grid">
+                <div class="fast-field" style="grid-column: span 2;">
+                    <label for="fastInvoiceNumber">رقم الفاتورة (إدخال / تأكيد)</label>
+                    <input type="text" id="fastInvoiceNumber" placeholder="أدخل رقم الفاتورة...">
+                </div>
+                <div class="fast-field">
+                    <label for="fastSellerName">اسم الشركة / البائع</label>
+                    <input type="text" id="fastSellerName" placeholder="اسم البائع">
+                </div>
+                <div class="fast-field">
+                    <label for="fastTaxId">الرقم الضريبي</label>
+                    <input type="text" id="fastTaxId" placeholder="الرقم الضريبي">
+                </div>
+                <div class="fast-field">
+                    <label for="fastPreTaxAmount">المبلغ قبل الضريبة</label>
+                    <input type="number" step="0.01" id="fastPreTaxAmount" placeholder="0.00">
+                </div>
+                <div class="fast-field">
+                    <label for="fastTax">الضريبة</label>
+                    <input type="number" step="0.01" id="fastTax" placeholder="0.00">
+                </div>
+                <div class="fast-field">
+                    <label for="fastAmount">سعر / مبلغ الفاتورة الإجمالي</label>
+                    <input type="number" step="0.01" id="fastAmount" placeholder="0.00">
+                </div>
+                <div class="fast-field">
+                    <label for="fastDate">تاريخ الفاتورة</label>
+                    <input type="date" id="fastDate">
+                </div>
+                <div class="fast-field" style="grid-column: span 2;">
+                    <label for="fastTime">وقت الفاتورة (الموجود على الفاتورة)</label>
+                    <input type="time" id="fastTime" step="1" onchange="syncFastTimeFields('grid')">
+                </div>
+            </div>
+
+            <div class="status-msg" id="fastWorkStatus"></div>
+        </div>
+    </div>
+
+    <!-- 4. Expandable More / Settings / Storage / Sync section -->
+    <div id="moreSection" style="display:none; gap:12px;">
+        <div class="header">
+            <div class="brand">
+                <h1>تطبيق قارئ الفواتير والباركود</h1>
+                <p>قراءة QR/باركود + كاميرا مستمرة + تخزين محلي إكسل (.xlsx) + مطابقة Google Sheets</p>
+            </div>
+            <div class="header-actions">
+                <button type="button" class="btn-install" id="installAppBtn" onclick="triggerInstallPrompt()">📲 تثبيت التطبيق</button>
+                <div class="badge" id="storageModeBadge">الوضع: تخزين محلي + Google Sheets</div>
+            </div>
+        </div>
+
+        <div class="card" id="branchSettingsCard">
+            <h2 class="card-title">🏢 إعدادات الفرع والربط والتخزين المحلي ومطابقة جدول جوجل</h2>
+            <div class="grid-2">
+                <div>
+                    <label for="branchNameInput" style="display:block; font-size:0.78rem; color:#94a3b8; margin-bottom:4px;">اسم الفرع الحالي</label>
+                    <div class="row">
+                        <input type="text" id="branchNameInput" placeholder="مثال: فرع الرياض - العليا" onchange="saveBranchName()">
+                        <button type="button" class="btn-primary" onclick="saveBranchName()">حفظ الفرع</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="sheetUrlInput" style="display:block; font-size:0.78rem; color:#94a3b8; margin-bottom:4px;">رابط Google Apps Script Web App</label>
+                    <div class="row">
+                        <input type="url" id="sheetUrlInput" placeholder="رابط Google Apps Script..." onchange="autoSaveSettings()">
+                        <button type="button" class="btn-warning" id="toggleLockBtn" onclick="toggleUrlLock()">🔒 إغلاق</button>
+                    </div>
+                    <div class="small-note" id="urlLockHint">حالة الرابط: مفتوح للتعديل</div>
+                </div>
+            </div>
+
+            <div class="row" style="margin-top: 10px;">
+                <select id="saveTargetSelect" onchange="autoSaveSettings()">
+                    <option value="local_and_sheet">تخزين محلي + مطابقة وإرسال إلى Google Sheets</option>
+                    <option value="local_only">تخزين محلي فقط</option>
+                </select>
+                <button type="button" class="btn-primary" onclick="chooseLocalStorageFile()">📊 تحديد ملف إكسل محلي</button>
+                <label class="file-upload-btn btn-info" style="min-height:40px;">
+                    📂 فتح / استيراد ملف إكسل محلي
+                    <input type="file" id="importLocalBundleInput" accept=".xlsx,.xls,.csv" style="display:none" onchange="importLocalBundleFile(event)">
+                </label>
+                <button type="button" class="btn-info" onclick="saveLinkedExcelNow()">💾 حفظ الإكسل المحلي الآن</button>
+                <button type="button" class="btn-danger" onclick="requestPinAction('unlink_file')">🔌 إلغاء ربط الملف (000)</button>
+                <button type="button" class="btn-primary" onclick="saveSheetSettings()">حفظ الإعدادات</button>
+                <button type="button" class="btn-muted" onclick="syncAllToSheet()">🔄 مطابقة ومزامنة الكل مع جوجل</button>
+                <button type="button" class="btn-muted" onclick="requestPinAction('backup_file')">📥 تنزيل ملف الإكسل الكامل (000)</button>
+            </div>
+            <div class="small-note" id="localStorageLocationLabel">مكان التخزين المحلي: التخزين الداخلي للمتصفح (يمكن ربط ملف إكسل .xlsx)</div>
+            <div class="small-note" id="sheetSchemaNote">هيكل المطابقة الموحد مع جدول بيانات جوجل: م | الفرع | رقم الفاتورة | رقم الفاتورة (يدوي) | اسم الشركة / البائع | الرقم الضريبي | المبلغ قبل الضريبة | الضريبة | المبلغ الإجمالي | التاريخ | الوقت | الباركود / QR | المعرف</div>
+            <div class="status-msg" id="settingsStatus"></div>
+        </div>
+    </div>
+
+    <!-- 5. Live camera scanner & Add/Manage Invoices -->
+    <div class="desktop-two-col">
+        <div class="card">
+            <div class="row" style="margin-bottom: 8px; justify-content: space-between;">
+                <span style="font-size:0.9rem; color:#e2e8f0; font-weight:700;">📷 الماسح الضوئي المباشر</span>
+                <select id="cameraSelect" onchange="onCameraSelectChange()" style="min-width: 150px; max-width: 240px; min-height: 36px; padding: 6px 8px; font-size: 0.8rem; flex: 0 1 auto;">
+                    <option value="">تلقائي (الخلفية أولاً)</option>
+                </select>
+            </div>
+            <input type="checkbox" id="fastModeCheckbox" checked style="display:none;" onchange="savePreferences()">
+            <input type="checkbox" id="soundAlertCheckbox" checked style="display:none;" onchange="savePreferences()">
+            <div class="scanner-box">
+                <div id="qr-reader" style="min-height:190px;"></div>
+            </div>
+            <div class="status-msg" id="scannerStatus"></div>
+        </div>
+
+        <div class="card">
+            <h2 class="card-title">✍️ إضافة وإدارة الفواتير</h2>
+            <form class="row" onsubmit="handleAddInvoice(event)">
+                <input type="text" id="invoiceCodeInput" placeholder="الباركود / QR" required>
+                <input type="text" id="invoiceNumberInput" placeholder="رقم الفاتورة">
+                <input type="text" id="invoiceSellerInput" placeholder="اسم الشركة / البائع">
+                <input type="text" id="invoiceTaxIdInput" placeholder="الرقم الضريبي">
+                <input type="number" step="0.01" id="invoicePreTaxInput" placeholder="المبلغ قبل الضريبة">
+                <input type="number" step="0.01" id="invoiceTaxInput" placeholder="الضريبة">
+                <input type="number" step="0.01" id="invoiceAmountInput" placeholder="المبلغ الإجمالي">
+                <input type="date" id="invoiceDateInput" title="تاريخ الفاتورة">
+                <button type="submit" class="btn-primary">➕ حفظ الفاتورة</button>
+                <button type="button" class="btn-warning" onclick="removeAllDuplicates()">🧹 نقل المكررة للمهملات</button>
+                <button type="button" class="btn-danger" onclick="requestPinAction('clear_local')">🗑️ تفريغ المحلي (000)</button>
+            </form>
+
+            <div class="pin-box" id="pinConfirmBox">
+                <span id="pinActionLabel" style="color:#fde68a;font-weight:600;">أدخل الرمز 000 للتأكيد:</span>
+                <input type="password" id="pinCodeInput" inputmode="numeric" maxlength="6" placeholder="000" style="max-width:130px;">
+                <button type="button" class="btn-primary" onclick="confirmPinAction()">تأكيد</button>
+                <button type="button" class="btn-muted" onclick="cancelPinAction()">إلغاء</button>
+            </div>
+            <div class="status-msg" id="invoiceStatus"></div>
+
+            <!-- Trash bin -->
+            <div class="trash-box" id="trashBox">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong style="color:#fca5a5; font-size:0.86rem;">🗑️ سلة المهملات (الفواتير المكررة / المحذوفة)</strong>
+                    <button type="button" class="btn-danger" style="min-height:30px; padding:3px 9px; font-size:0.74rem;" onclick="emptyTrash()">تفريغ المهملات</button>
+                </div>
+                <div id="trashList"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 6. Excel-like invoice ledger with filtering and export -->
+    <div class="card">
+        <h2 class="card-title">📊 سجل الفواتير (عرض إكسل + فلترة الشركات والتاريخ)</h2>
+
+        <div class="stats" style="margin-bottom: 8px;">
+            <div class="stat">
+                <div class="label">عدد الفواتير</div>
+                <div class="val" id="countInvoices">0</div>
+            </div>
+            <div class="stat">
+                <div class="label">إجمالي المبالغ</div>
+                <div class="val" id="sumAmounts">0.00</div>
+            </div>
+            <div class="stat">
+                <div class="label">إجمالي الضريبة</div>
+                <div class="val" id="sumTaxes">0.00</div>
+            </div>
+            <div class="stat">
+                <div class="label">في المهملات</div>
+                <div class="val" id="countRemovedDupes">0</div>
+            </div>
+        </div>
+
+        <div class="filter-grid">
+            <select id="filterCompanySelect" onchange="renderAll()">
+                <option value="">كل الشركات / البائعين</option>
+            </select>
+            <input type="date" id="filterFromDate" onchange="renderAll()" title="من تاريخ">
+            <input type="date" id="filterToDate" onchange="renderAll()" title="إلى تاريخ">
+            <button type="button" class="btn-muted" style="min-height:38px; padding:6px 10px; font-size:0.8rem;" onclick="resetFilters()">إعادة ضبط الفلتر</button>
+        </div>
+
+        <div class="excel-actions">
+            <button type="button" class="btn-primary" onclick="exportExcelFiltered('company')">📥 إكسل للشركة المحددة</button>
+            <button type="button" class="btn-info" onclick="exportExcelFiltered('all')">📊 إكسل الكل (حسب الفلتر)</button>
+            <button type="button" class="btn-warning" onclick="shareExcelFiltered()">📤 إرسال / مشاركة الإكسل</button>
+        </div>
+
+        <div class="excel-wrap">
+            <table class="excel-table">
+                <thead>
+                <tr>
+                    <th style="text-align:center;">#</th>
+                    <th>الفرع</th>
+                    <th>رقم الفاتورة</th>
+                    <th>رقم الفاتورة (يدوي)</th>
+                    <th>اسم الشركة / البائع</th>
+                    <th>الرقم الضريبي</th>
+                    <th>المبلغ قبل الضريبة</th>
+                    <th>الضريبة</th>
+                    <th>المبلغ</th>
+                    <th>التاريخ</th>
+                    <th>الوقت</th>
+                    <th>الباركود / QR</th>
+                    <th>إجراء</th>
+                </tr>
+                </thead>
+                <tbody id="invoicesTableBody"></tbody>
+            </table>
+        </div>
+        <div class="small-note" id="filterSummaryNote"></div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbyX_-C73L4TNARZa99XT0AWBAYJtVTCChz67-gY6vjD_onnrQWorFl6lS0hRK3OjdLc7w/exec";
+    const PUBLISHED_APP_URL = "https://waddah3546-svg.github.io/-/";
+    const REQUIRED_PIN = "000";
+    const STORAGE_KEYS = {
+        INVOICES: "zatca_barcode_invoices_v1",
+        TRASH: "zatca_invoices_trash_v1",
+        BRANCH_NAME: "zatca_branch_name_v1",
+        SHEET_URL: "zatca_google_sheet_url_v1",
+        URL_LOCKED: "zatca_sheet_url_locked_v1",
+        SAVE_TARGET: "zatca_save_target_v1",
+        REMOVED_DUPES: "zatca_removed_dupes_count_v1",
+        FAST_MODE: "zatca_fast_mode_v1",
+        SOUND_ALERT: "zatca_sound_alert_v1",
+        FILE_NAME: "zatca_linked_file_name_v1",
+        CAMERA_ID: "zatca_selected_camera_id_v1",
+        CAMERA_FACING: "zatca_camera_facing_mode_v1"
+    };
+
+    // Exact unified column list shared across Local Table, Local Excel (.xlsx), and Google Sheets
+    const UNIFIED_SHEET_HEADERS = [
+        "م",
+        "الفرع",
+        "رقم الفاتورة",
+        "رقم الفاتورة (يدوي)",
+        "اسم الشركة / البائع",
+        "الرقم الضريبي",
+        "المبلغ قبل الضريبة",
+        "الضريبة",
+        "المبلغ الإجمالي",
+        "التاريخ",
+        "الوقت",
+        "الباركود / QR",
+        "المعرف"
+    ];
+
+    let invoices = [];
+    let trashItems = [];
+    let currentBranch = "الفرع الرئيسي";
+    let removedDupesCount = 0;
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let currentFacingMode = "environment";
+    let availableCameras = [];
+    let lastScannedText = "";
+    let lastScannedTime = 0;
+    let isProcessingScan = false;
+    let fileHandle = null;
+    let pendingPinAction = null;
+    let pendingDeleteId = null;
+    let deferredInstallPrompt = null;
+
+    // Return today's date as YYYY-MM-DD
+    function getTodayDateStr() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+    }
+
+    // Return current local time as HH:MM
+    function getCurrentTimeStr() {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, "0");
+        return `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+    }
+
+    // Extract normalized date (YYYY-MM-DD) and time (HH:MM or HH:MM:SS) from ZATCA tag 3 / text
+    function extractDateAndTimeFromText(text) {
+        const str = String(text || "");
+        let extractedDate = "";
+        let extractedTime = "";
+
+        const isoMatch = str.match(/\b(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}(?::\d{2})?)(?:Z|[+-]\d{2}:?\d{2})?\b/);
+        if (isoMatch) {
+            extractedDate = isoMatch[1];
+            extractedTime = isoMatch[2];
+        } else {
+            const dmyMatch = str.match(/\b(\d{1,2}[\/\-]\d{1,2}[\/\-]\d{2,4})\s+(\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|ص|م))?)\b/i);
+            if (dmyMatch) {
+                extractedDate = dmyMatch[1];
+                extractedTime = dmyMatch[2].trim();
+            } else {
+                const timeOnlyMatch = str.match(/(?:time|وقت|الساعة)[\s:=#-]*(\d{1,2}:\d{2}(?::\d{2})?(?:\s*(?:AM|PM|ص|م))?)/i)
+                    || str.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?\b/);
+                if (timeOnlyMatch) {
+                    extractedTime = timeOnlyMatch[0].replace(/^(?:time|وقت|الساعة)[\s:=#-]*/i, "").trim();
+                }
+            }
+        }
+
+        // Normalize 12h AM/PM or Arabic ص/م into 24h HH:MM(:SS) for <input type="time">
+        if (extractedTime) {
+            const ampmMatch = extractedTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*(AM|PM|ص|م)$/i);
+            if (ampmMatch) {
+                let hrs = parseInt(ampmMatch[1], 10);
+                const mins = ampmMatch[2];
+                const secs = ampmMatch[3] ? `:${ampmMatch[3]}` : "";
+                const mer = ampmMatch[4].toUpperCase();
+                if ((mer === "PM" || mer === "م") && hrs < 12) hrs += 12;
+                if ((mer === "AM" || mer === "ص") && hrs === 12) hrs = 0;
+                extractedTime = `${String(hrs).padStart(2, "0")}:${mins}${secs}`;
+            } else {
+                const hmsMatch = extractedTime.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+                if (hmsMatch) {
+                    const hrs = String(Math.min(23, parseInt(hmsMatch[1], 10))).padStart(2, "0");
+                    const mins = String(Math.min(59, parseInt(hmsMatch[2], 10))).padStart(2, "0");
+                    const secs = hmsMatch[3] ? `:${String(Math.min(59, parseInt(hmsMatch[3], 10))).padStart(2, "0")}` : "";
+                    extractedTime = `${hrs}:${mins}${secs}`;
+                } else {
+                    extractedTime = "";
+                }
+            }
+        }
+
+        return { date: extractedDate, time: extractedTime };
+    }
+
+    function syncFastTimeFields(source) {
+        const inlineEl = document.getElementById("fastTimeInline");
+        const gridEl = document.getElementById("fastTime");
+        if (source === "inline" && inlineEl && gridEl) {
+            gridEl.value = inlineEl.value;
+        } else if (source === "grid" && inlineEl && gridEl) {
+            inlineEl.value = gridEl.value;
+        }
+    }
+
+    function setFastWorkTimeValue(timeVal) {
+        const normalized = timeVal || getCurrentTimeStr();
+        const inlineEl = document.getElementById("fastTimeInline");
+        const gridEl = document.getElementById("fastTime");
+        if (inlineEl) inlineEl.value = normalized;
+        if (gridEl) gridEl.value = normalized;
+    }
+
+    // Normalize any raw invoice object into the canonical local table structure
+    function normalizeInvoiceRecord(raw = {}, fallbackBranch = currentBranch) {
+        const totalNum = Number(raw.amount ?? raw.total ?? raw["المبلغ الإجمالي"] ?? raw["المبلغ"] ?? 0) || 0;
+        const taxNum = Number(raw.tax ?? raw["الضريبة"] ?? 0) || 0;
+        const rawPreTax = raw.preTaxAmount ?? raw["المبلغ قبل الضريبة"];
+        const preTaxNum = (rawPreTax !== undefined && rawPreTax !== "" && !isNaN(parseFloat(rawPreTax)))
+            ? (Number(rawPreTax) || 0)
+            : Number(Math.max(0, totalNum - taxNum).toFixed(2));
+        const fixedTotal = Number((totalNum > 0 ? totalNum : (preTaxNum + taxNum)).toFixed(2));
+        const fixedTax = Number(taxNum.toFixed(2));
+        const fixedPreTax = Number(preTaxNum.toFixed(2));
+
+        const fromScan = Boolean(raw.fromBarcodeScanner);
+        const invNo = String(raw.invoiceNumber ?? raw["رقم الفاتورة"] ?? "").trim();
+        const manualInvNo = String(
+            raw.manualInvoiceNumber ??
+            raw["رقم الفاتورة (يدوي)"] ??
+            (!fromScan ? invNo : "")
+        ).trim();
+
+        return {
+            id: String(raw.id || raw["المعرف"] || (Date.now() + "_" + Math.random().toString(36).slice(2, 7))),
+            branch: String(raw.branch ?? raw["الفرع"] ?? fallbackBranch ?? "الفرع الرئيسي").trim() || "الفرع الرئيسي",
+            code: String(raw.code ?? raw["الباركود / QR"] ?? (invNo ? `INV-${invNo}` : "")).trim(),
+            invoiceNumber: invNo,
+            manualInvoiceNumber: manualInvNo,
+            fromBarcodeScanner: fromScan,
+            sellerName: String(raw.sellerName ?? raw["اسم الشركة / البائع"] ?? "").trim(),
+            taxNumber: String(raw.taxNumber ?? raw["الرقم الضريبي"] ?? "").trim(),
+            preTaxAmount: fixedPreTax,
+            date: String(raw.date ?? raw["التاريخ"] ?? getTodayDateStr()).trim() || getTodayDateStr(),
+            time: String(raw.time ?? raw["الوقت"] ?? getCurrentTimeStr()).trim() || getCurrentTimeStr(),
+            tax: fixedTax,
+            total: fixedTotal,
+            amount: fixedTotal
+        };
+    }
+
+    // Build an exact row object matching the local table & Excel columns for Google Sheets
+    function buildUnifiedSheetRow(item, index = 0) {
+        const norm = normalizeInvoiceRecord(item, item?.branch || currentBranch);
+        return {
+            "م": index + 1,
+            "الفرع": norm.branch,
+            "رقم الفاتورة": norm.invoiceNumber,
+            "رقم الفاتورة (يدوي)": norm.manualInvoiceNumber,
+            "اسم الشركة / البائع": norm.sellerName,
+            "الرقم الضريبي": norm.taxNumber,
+            "المبلغ قبل الضريبة": norm.preTaxAmount.toFixed(2),
+            "الضريبة": norm.tax.toFixed(2),
+            "المبلغ الإجمالي": norm.total.toFixed(2),
+            "التاريخ": norm.date,
+            "الوقت": norm.time,
+            "الباركود / QR": norm.code,
+            "المعرف": norm.id
+        };
+    }
+
+    // Generate PNG icon data URL for manifest/apple touch icon
+    function buildPngIconDataUrl(size) {
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#0f172a";
+        ctx.fillRect(0, 0, size, size);
+        ctx.fillStyle = "#10b981";
+        const pad = Math.round(size * 0.14);
+        ctx.beginPath();
+        if (ctx.roundRect) {
+            ctx.roundRect(pad, pad, size - pad * 2, size - pad * 2, Math.round(size * 0.18));
+        } else {
+            ctx.rect(pad, pad, size - pad * 2, size - pad * 2);
+        }
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `bold ${Math.round(size * 0.24)}px Arial`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("QR", size / 2, size * 0.44);
+        ctx.font = `bold ${Math.round(size * 0.12)}px Arial`;
+        ctx.fillText("ZATCA", size / 2, size * 0.68);
+        return canvas.toDataURL("image/png");
+    }
+
+    // Configure PWA icons and dynamic manifest
+    function setupInstallablePwa() {
+        const icon192 = buildPngIconDataUrl(192);
+        const appleIcon = document.getElementById("appleTouchIcon");
+        const favIcon = document.getElementById("faviconIcon");
+        if (appleIcon) appleIcon.href = icon192;
+        if (favIcon) favIcon.href = icon192;
+
+        const manifestLink = document.getElementById("dynamicManifest");
+        if (manifestLink && !window.location.href.startsWith(PUBLISHED_APP_URL)) {
+            const baseUrl = window.location.href.split("#")[0];
+            const manifestObj = {
+                id: baseUrl,
+                name: "قارئ الفواتير والباركود ZATCA",
+                short_name: "قارئ الفواتير",
+                start_url: baseUrl,
+                scope: baseUrl.substring(0, baseUrl.lastIndexOf("/") + 1) || "/",
+                display: "standalone",
+                orientation: "any",
+                background_color: "#0f172a",
+                theme_color: "#10b981",
+                icons: [{ src: icon192, sizes: "192x192", type: "image/png", purpose: "any" }]
+            };
+            manifestLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifestObj)], { type: "application/manifest+json" }));
+        }
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+    });
+
+    async function triggerInstallPrompt() {
+        if (deferredInstallPrompt) {
+            deferredInstallPrompt.prompt();
+            await deferredInstallPrompt.userChoice;
+            deferredInstallPrompt = null;
+        } else {
+            setStatus("settingsStatus", "يمكنك تثبيت التطبيق من قائمة المتصفح (تثبيت التطبيق / إضافة إلى الشاشة الرئيسية).");
+        }
+    }
+
+    // Build full workspace settings + invoices + trash bundle
+    function buildFullWorkspaceBundle() {
+        const sheetInputVal = (document.getElementById("sheetUrlInput")?.value || localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        const saveTargetVal = document.getElementById("saveTargetSelect")?.value || localStorage.getItem(STORAGE_KEYS.SAVE_TARGET) || "local_and_sheet";
+        const urlLockedVal = localStorage.getItem(STORAGE_KEYS.URL_LOCKED) === "true";
+        const soundAlertVal = document.getElementById("soundAlertCheckbox")?.checked ?? true;
+        const fastModeVal = document.getElementById("fastModeCheckbox")?.checked ?? true;
+
+        return {
+            app: "ZATCA_INVOICE_SCANNER",
+            bundleVersion: 4,
+            exportedAt: new Date().toISOString(),
+            columns: UNIFIED_SHEET_HEADERS,
+            settings: {
+                branchName: currentBranch,
+                sheetUrl: sheetInputVal,
+                urlLocked: urlLockedVal,
+                saveTarget: saveTargetVal,
+                soundAlert: soundAlertVal,
+                fastMode: fastModeVal,
+                cameraId: localStorage.getItem(STORAGE_KEYS.CAMERA_ID) || "",
+                cameraFacing: currentFacingMode
+            },
+            removedDupesCount,
+            invoices,
+            trash: trashItems
+        };
+    }
+
+    // Build multi-sheet Excel (.xlsx) workbook blob for local storage persistence
+    function buildLocalStorageExcelBlob() {
+        const bundle = buildFullWorkspaceBundle();
+        const invoiceRows = invoices.map((item, i) => buildUnifiedSheetRow(item, i));
+
+        const trashRows = trashItems.map((item, i) => ({
+            ...buildUnifiedSheetRow(item, i),
+            "سبب النقل للمهملات": item.trashReason || "مكرر",
+            "تاريخ النقل": item.trashedAt || ""
+        }));
+
+        const settingsRows = [
+            { "الإعداد": "اسم الفرع", "القيمة": bundle.settings.branchName },
+            { "الإعداد": "رابط Google Apps Script", "القيمة": bundle.settings.sheetUrl },
+            { "الإعداد": "قفل الرابط", "القيمة": bundle.settings.urlLocked ? "مغلق" : "مفتوح" },
+            { "الإعداد": "وجهة الحفظ", "القيمة": bundle.settings.saveTarget },
+            { "الإعداد": "التنبيه الصوتي", "القيمة": bundle.settings.soundAlert ? "يعمل" : "صامت" },
+            { "الإعداد": "وضع الشغل السريع", "القيمة": bundle.settings.fastMode ? "مفعل" : "معطل" },
+            { "الإعداد": "اتجاه الكاميرا", "القيمة": bundle.settings.cameraFacing },
+            { "الإعداد": "عدد المكررات المنقولة", "القيمة": bundle.removedDupesCount },
+            { "الإعداد": "اسم الملف المحلي", "القيمة": localStorage.getItem(STORAGE_KEYS.FILE_NAME) || "" },
+            { "الإعداد": "تاريخ التحديث", "القيمة": bundle.exportedAt },
+            { "الإعداد": "حزمة الإعدادات والبيانات الكاملة (JSON)", "القيمة": JSON.stringify(bundle) }
+        ];
+
+        if (window.XLSX) {
+            const wb = XLSX.utils.book_new();
+            const emptyInvoiceRow = Object.fromEntries(UNIFIED_SHEET_HEADERS.map(h => [h, ""]));
+            const wsInvoices = XLSX.utils.json_to_sheet(invoiceRows.length ? invoiceRows : [emptyInvoiceRow], { header: UNIFIED_SHEET_HEADERS });
+            const wsTrash = XLSX.utils.json_to_sheet(trashRows.length ? trashRows : [{ ...emptyInvoiceRow, "سبب النقل للمهملات": "", "تاريخ النقل": "" }]);
+            const wsSettings = XLSX.utils.json_to_sheet(settingsRows);
+
+            XLSX.utils.book_append_sheet(wb, wsInvoices, "الفواتير");
+            XLSX.utils.book_append_sheet(wb, wsTrash, "المهملات");
+            XLSX.utils.book_append_sheet(wb, wsSettings, "الربط_والإعدادات");
+
+            const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+            return {
+                blob: new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+                ext: "xlsx"
+            };
+        }
+
+        const headers = UNIFIED_SHEET_HEADERS;
+        const csvLines = [headers.join(",")].concat(
+            invoiceRows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+        );
+        return {
+            blob: new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" }),
+            ext: "csv"
+        };
+    }
+
+    // Write latest Excel bundle to linked file handle if connected
+    async function syncBundleToLinkedFile() {
+        if (!fileHandle || typeof fileHandle.createWritable !== "function") return false;
+        try {
+            const { blob } = buildLocalStorageExcelBlob();
+            const writable = await fileHandle.createWritable();
+            await writable.write(blob);
+            await writable.close();
+            return true;
+        } catch {
+            return false;
+        }
+    }
+
+    async function saveLinkedExcelNow() {
+        if (fileHandle) {
+            const ok = await syncBundleToLinkedFile();
+            if (ok) {
+                setStatus("settingsStatus", `تم تحديث ملف الإكسل المرتبط (${fileHandle.name}) بكافة الفواتير والمهملات والإعدادات.`);
+                return;
+            }
+        }
+        downloadInvoicesBackupFile();
+        setStatus("settingsStatus", "تم حفظ نسخة ملف الإكسل (.xlsx) في مجلد التنزيلات/الملفات.");
+    }
+
+    async function chooseLocalStorageFile() {
+        const safeBranch = currentBranch.replace(/[\\/:*?"<>|]/g, "_") || "branch";
+        const suggestedName = `zatca_storage_${safeBranch}.xlsx`;
+        try {
+            if (window.showSaveFilePicker) {
+                const handle = await window.showSaveFilePicker({
+                    suggestedName,
+                    types: [{
+                        description: "ملف تخزين إكسل للفواتير والإعدادات (.xlsx)",
+                        accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] }
+                    }]
+                });
+                fileHandle = handle;
+                localStorage.setItem(STORAGE_KEYS.FILE_NAME, handle.name);
+                const locLabel = document.getElementById("localStorageLocationLabel");
+                if (locLabel) locLabel.textContent = `مكان التخزين المحلي: ملف إكسل مرتبط ومزامَن تلقائياً (${handle.name})`;
+                await syncBundleToLinkedFile();
+                setStatus("settingsStatus", `تم تحديد ملف الإكسل المحلي (${handle.name}) وحفظ الفواتير والمهملات والربط والإعدادات فيه.`);
+                return;
+            }
+        } catch (err) {
+            if (err && err.name === "AbortError") {
+                setStatus("settingsStatus", "تم إلغاء تحديد ملف الإكسل.");
+                return;
+            }
+        }
+
+        downloadInvoicesBackupFile();
+        const locLabel = document.getElementById("localStorageLocationLabel");
+        if (locLabel) locLabel.textContent = `مكان التخزين المحلي: ملف إكسل (${suggestedName}) في مجلد التنزيلات/الملفات`;
+        setStatus("settingsStatus", "تم إنشاء وحفظ ملف التخزين بصيغة إكسل (.xlsx) في جهازك.");
+    }
+
+    function applyImportedSettingsBundle(cfg, fallbackBranch = "") {
+        if (!cfg || typeof cfg !== "object") {
+            if (fallbackBranch) {
+                currentBranch = String(fallbackBranch).trim() || "الفرع الرئيسي";
+                localStorage.setItem(STORAGE_KEYS.BRANCH_NAME, currentBranch);
+            }
+            return;
+        }
+        if (cfg.branchName || fallbackBranch) {
+            currentBranch = String(cfg.branchName || fallbackBranch).trim() || "الفرع الرئيسي";
+            localStorage.setItem(STORAGE_KEYS.BRANCH_NAME, currentBranch);
+            const branchInput = document.getElementById("branchNameInput");
+            const branchBadge = document.getElementById("currentBranchBadge");
+            if (branchInput) branchInput.value = currentBranch;
+            if (branchBadge) branchBadge.textContent = currentBranch;
+        }
+        if (typeof cfg.sheetUrl === "string" && cfg.sheetUrl.trim()) {
+            localStorage.setItem(STORAGE_KEYS.SHEET_URL, cfg.sheetUrl.trim());
+            const sheetInput = document.getElementById("sheetUrlInput");
+            if (sheetInput) sheetInput.value = cfg.sheetUrl.trim();
+        }
+        if (typeof cfg.urlLocked === "boolean") {
+            applyUrlLockState(cfg.urlLocked);
+        }
+        if (cfg.saveTarget) {
+            localStorage.setItem(STORAGE_KEYS.SAVE_TARGET, cfg.saveTarget);
+            const targetSelect = document.getElementById("saveTargetSelect");
+            if (targetSelect) targetSelect.value = cfg.saveTarget;
+        }
+        if (typeof cfg.soundAlert === "boolean") {
+            const soundCb = document.getElementById("soundAlertCheckbox");
+            if (soundCb) soundCb.checked = cfg.soundAlert;
+            savePreferences();
+            syncQuickTilesUI();
+        }
+        if (typeof cfg.fastMode === "boolean") {
+            const fastCb = document.getElementById("fastModeCheckbox");
+            if (fastCb) fastCb.checked = cfg.fastMode;
+            savePreferences();
+        }
+    }
+
+    function mapExcelRowToInvoice(row, idx, defaultBranch) {
+        const norm = normalizeInvoiceRecord({
+            id: row["المعرف"] || `xls_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
+            branch: row["الفرع"] || defaultBranch || currentBranch,
+            invoiceNumber: row["رقم الفاتورة"] ?? "",
+            manualInvoiceNumber: row["رقم الفاتورة (يدوي)"] ?? "",
+            sellerName: row["اسم الشركة / البائع"] ?? row["اسم الشركة"] ?? "",
+            taxNumber: row["الرقم الضريبي"] ?? "",
+            preTaxAmount: row["المبلغ قبل الضريبة"] ?? row["preTaxAmount"],
+            tax: row["الضريبة"] ?? row["tax"] ?? 0,
+            total: row["المبلغ الإجمالي"] ?? row["المبلغ"] ?? row["total"] ?? 0,
+            date: row["التاريخ"] ?? getTodayDateStr(),
+            time: row["الوقت"] ?? "00:00",
+            code: row["الباركود / QR"] ?? row["الباركود"] ?? ""
+        }, defaultBranch || currentBranch);
+        return norm;
+    }
+
+    async function importLocalBundleFile(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        try {
+            if (!window.XLSX) {
+                throw new Error("XLSX library not available");
+            }
+            const buffer = await file.arrayBuffer();
+            const wb = XLSX.read(buffer, { type: "array" });
+
+            let parsedBundle = null;
+            const settingsSheetName = wb.SheetNames.find(n => n.includes("إعداد") || n.includes("الربط") || n.toLowerCase().includes("setting"));
+            if (settingsSheetName) {
+                const sRows = XLSX.utils.sheet_to_json(wb.Sheets[settingsSheetName], { defval: "" });
+                const jsonRow = sRows.find(r => String(r["الإعداد"] || "").includes("JSON") || String(r["القيمة"] || "").trim().startsWith("{"));
+                if (jsonRow) {
+                    try {
+                        parsedBundle = JSON.parse(String(jsonRow["القيمة"]));
+                    } catch {}
+                }
+                if (!parsedBundle && sRows.length) {
+                    const kv = {};
+                    sRows.forEach(r => {
+                        if (r["الإعداد"]) kv[String(r["الإعداد"]).trim()] = r["القيمة"];
+                    });
+                    parsedBundle = {
+                        settings: {
+                            branchName: kv["اسم الفرع"] || currentBranch,
+                            sheetUrl: kv["رابط Google Apps Script"] || DEFAULT_SHEET_URL,
+                            urlLocked: kv["قفل الرابط"] === "مغلق",
+                            saveTarget: kv["وجهة الحفظ"] || "local_and_sheet",
+                            soundAlert: kv["التنبيه الصوتي"] !== "صامت",
+                            fastMode: kv["وضع الشغل السريع"] !== "معطل",
+                            cameraFacing: kv["اتجاه الكاميرا"] || "environment"
+                        },
+                        removedDupesCount: parseInt(kv["عدد المكررات المنقولة"] || "0", 10) || 0
+                    };
+                }
+            }
+
+            if (parsedBundle?.settings) {
+                applyImportedSettingsBundle(parsedBundle.settings, parsedBundle.branch || "");
+                if (typeof parsedBundle.removedDupesCount === "number") {
+                    removedDupesCount = parsedBundle.removedDupesCount;
+                    localStorage.setItem(STORAGE_KEYS.REMOVED_DUPES, String(removedDupesCount));
+                }
+            }
+
+            const invSheetName = wb.SheetNames.find(n => n.includes("فواتير") || n.toLowerCase().includes("invoice")) || wb.SheetNames[0];
+            const invRows = invSheetName ? XLSX.utils.sheet_to_json(wb.Sheets[invSheetName], { defval: "" }) : [];
+            invoices = invRows
+                .map((r, i) => mapExcelRowToInvoice(r, i, parsedBundle?.settings?.branchName || currentBranch))
+                .filter(inv => inv.invoiceNumber || inv.sellerName || inv.code);
+
+            const trashSheetName = wb.SheetNames.find(n => n.includes("مهمل") || n.toLowerCase().includes("trash"));
+            if (trashSheetName) {
+                const tRows = XLSX.utils.sheet_to_json(wb.Sheets[trashSheetName], { defval: "" });
+                trashItems = tRows
+                    .map((r, i) => ({
+                        ...mapExcelRowToInvoice(r, i, parsedBundle?.settings?.branchName || currentBranch),
+                        trashId: `tr_${Date.now()}_${i}_${Math.random().toString(36).slice(2, 6)}`,
+                        trashReason: String(r["سبب النقل للمهملات"] || "مكرر").trim(),
+                        trashedAt: String(r["تاريخ النقل"] || "").trim()
+                    }))
+                    .filter(tr => tr.invoiceNumber || tr.sellerName || tr.code);
+            } else if (Array.isArray(parsedBundle?.trash)) {
+                trashItems = parsedBundle.trash.map(tr => ({
+                    ...normalizeInvoiceRecord(tr, parsedBundle?.settings?.branchName || currentBranch),
+                    trashId: tr.trashId || `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    trashReason: tr.trashReason || "مكرر",
+                    trashedAt: tr.trashedAt || ""
+                }));
+            }
+
+            localStorage.setItem(STORAGE_KEYS.FILE_NAME, file.name);
+            const locLabel = document.getElementById("localStorageLocationLabel");
+            if (locLabel) locLabel.textContent = `مكان التخزين المحلي: ملف إكسل مرتبط (${file.name})`;
+
+            localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
+            localStorage.setItem(STORAGE_KEYS.TRASH, JSON.stringify(trashItems));
+            updateModeBadge();
+            renderAll();
+            setStatus("settingsStatus", `تمت استعادة الإعدادات والفرع والفواتير والمهملات من ملف الإكسل (${file.name}).`);
+        } catch {
+            playBeep("error");
+            setStatus("settingsStatus", "تعذر قراءة ملف الإكسل؛ تأكد أنه ملف إكسل (.xlsx / .xls / .csv) صالح.");
+        } finally {
+            event.target.value = "";
+        }
+    }
+
+    function downloadInvoicesBackupFile() {
+        const safeBranch = currentBranch.replace(/[\\/:*?"<>|]/g, "_") || "branch";
+        const { blob, ext } = buildLocalStorageExcelBlob();
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = `zatca_storage_${safeBranch}_${getTodayDateStr()}.${ext}`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+    }
+
+    function saveBranchName() {
+        const val = (document.getElementById("branchNameInput")?.value || "").trim();
+        currentBranch = val || "الفرع الرئيسي";
+        localStorage.setItem(STORAGE_KEYS.BRANCH_NAME, currentBranch);
+        const badge = document.getElementById("currentBranchBadge");
+        if (badge) badge.textContent = currentBranch;
+        setStatus("settingsStatus", `تم اعتماد اسم الفرع: ${currentBranch}`);
+        renderTable();
+        syncBundleToLinkedFile();
+    }
+
+    function focusBranchSettings() {
+        const section = document.getElementById("moreSection");
+        const btn = document.getElementById("toggleMoreBtn");
+        if (section && section.style.display === "none") {
+            section.style.display = "grid";
+            if (btn) btn.innerHTML = '<span class="q-ico">✖</span><span>إغلاق</span>';
+        }
+        const input = document.getElementById("branchNameInput");
+        if (input) {
+            input.scrollIntoView({ behavior: "smooth", block: "center" });
+            input.focus();
+        }
+    }
+
+    function toggleMoreSection() {
+        const section = document.getElementById("moreSection");
+        const btn = document.getElementById("toggleMoreBtn");
+        const isHidden = section.style.display === "none" || section.style.display === "";
+        section.style.display = isHidden ? "grid" : "none";
+        btn.innerHTML = isHidden
+            ? '<span class="q-ico">✖</span><span>إغلاق</span>'
+            : '<span class="q-ico">☰</span><span>المزيد</span>';
+    }
+
+    function toggleQuickPref(kind) {
+        if (kind === "sound") {
+            const cb = document.getElementById("soundAlertCheckbox");
+            if (cb) cb.checked = !cb.checked;
+        }
+        savePreferences();
+        syncQuickTilesUI();
+        syncBundleToLinkedFile();
+    }
+
+    function syncQuickTilesUI() {
+        const soundOn = document.getElementById("soundAlertCheckbox")?.checked ?? true;
+        const soundTile = document.getElementById("soundTile");
+        if (soundTile) {
+            soundTile.classList.toggle("q-off", !soundOn);
+            const lbl = document.getElementById("soundTileLabel");
+            if (lbl) lbl.textContent = soundOn ? "صوت: يعمل" : "صوت: صامت";
+        }
+    }
+
+    function openFastWorkModal() {
+        const modal = document.getElementById("fastWorkModal");
+        const sheet = document.getElementById("fastWorkSheet");
+        const dateEl = document.getElementById("fastDate");
+        if (sheet) sheet.style.transform = "";
+        if (dateEl && !dateEl.value) dateEl.value = getTodayDateStr();
+        const inlineTime = document.getElementById("fastTimeInline");
+        const gridTime = document.getElementById("fastTime");
+        if (inlineTime && gridTime && !inlineTime.value && !gridTime.value) {
+            setFastWorkTimeValue(getCurrentTimeStr());
+        } else if (inlineTime && gridTime) {
+            syncFastTimeFields(inlineTime.value ? "inline" : "grid");
+        }
+        modal?.classList.add("active");
+        setTimeout(() => {
+            document.getElementById("fastBarcodeInput")?.focus();
+        }, 80);
+    }
+
+    function closeFastWorkModal() {
+        const modal = document.getElementById("fastWorkModal");
+        const sheet = document.getElementById("fastWorkSheet");
+        if (sheet) sheet.style.transform = "";
+        modal?.classList.remove("active");
+    }
+
+    // Mobile swipe-down gesture to close Fast Work sheet
+    function initTouchSheetGestures() {
+        const sheet = document.getElementById("fastWorkSheet");
+        const handle = document.getElementById("fastSheetHandle");
+        if (!sheet || !handle) return;
+
+        let startY = 0;
+        let currentDeltaY = 0;
+        let dragging = false;
+
+        const onTouchStart = (e) => {
+            if (!e.touches || !e.touches.length) return;
+            if (e.target !== handle && sheet.scrollTop > 0) return;
+            startY = e.touches[0].clientY;
+            currentDeltaY = 0;
+            dragging = true;
+            sheet.style.transition = "none";
+        };
+
+        const onTouchMove = (e) => {
+            if (!dragging || !e.touches || !e.touches.length) return;
+            const dy = e.touches[0].clientY - startY;
+            if (dy > 0) {
+                currentDeltaY = dy;
+                sheet.style.transform = `translateY(${Math.min(dy, 260)}px)`;
+            }
+        };
+
+        const onTouchEnd = () => {
+            if (!dragging) return;
+            dragging = false;
+            sheet.style.transition = "transform 0.18s ease";
+            if (currentDeltaY > 95) {
+                closeFastWorkModal();
+            } else {
+                sheet.style.transform = "";
+            }
+            currentDeltaY = 0;
+        };
+
+        handle.addEventListener("touchstart", onTouchStart, { passive: true });
+        sheet.addEventListener("touchstart", onTouchStart, { passive: true });
+        sheet.addEventListener("touchmove", onTouchMove, { passive: true });
+        sheet.addEventListener("touchend", onTouchEnd);
+    }
+
+    function clearFastWorkFields() {
+        ["fastBarcodeInput", "fastInvoiceNumber", "fastSellerName", "fastTaxId", "fastPreTaxAmount", "fastAmount", "fastTax"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        });
+        const dateEl = document.getElementById("fastDate");
+        if (dateEl) dateEl.value = getTodayDateStr();
+        setFastWorkTimeValue(getCurrentTimeStr());
+        setStatus("fastWorkStatus", "");
+    }
+
+    function onFastBarcodeInput() {
+        const raw = document.getElementById("fastBarcodeInput")?.value || "";
+        if (!raw.trim()) return;
+        const parsed = parseBarcodePayload(raw);
+        if (parsed.sellerName) document.getElementById("fastSellerName").value = parsed.sellerName;
+        if (parsed.taxNumber) document.getElementById("fastTaxId").value = parsed.taxNumber;
+        if (parsed.total > 0) document.getElementById("fastAmount").value = parsed.total.toFixed(2);
+        if (parsed.tax > 0) document.getElementById("fastTax").value = parsed.tax.toFixed(2);
+        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+            document.getElementById("fastDate").value = parsed.date;
+        }
+        if (parsed.time) {
+            setFastWorkTimeValue(parsed.time);
+        }
+        const totalVal = parseFloat(document.getElementById("fastAmount")?.value) || parsed.total || 0;
+        const taxVal = parseFloat(document.getElementById("fastTax")?.value) || parsed.tax || 0;
+        if (totalVal > 0 || taxVal > 0) {
+            document.getElementById("fastPreTaxAmount").value = Math.max(0, totalVal - taxVal).toFixed(2);
+        }
+    }
+
+    async function saveFromFastWork() {
+        const code = (document.getElementById("fastBarcodeInput")?.value || "").trim();
+        const invoiceNumber = (document.getElementById("fastInvoiceNumber")?.value || "").trim();
+        const sellerName = (document.getElementById("fastSellerName")?.value || "").trim();
+        const taxNumber = (document.getElementById("fastTaxId")?.value || "").trim();
+        const preTaxInput = parseFloat(document.getElementById("fastPreTaxAmount")?.value);
+        const tax = parseFloat(document.getElementById("fastTax")?.value) || 0;
+        const totalInput = parseFloat(document.getElementById("fastAmount")?.value);
+        const date = (document.getElementById("fastDate")?.value || getTodayDateStr()).trim();
+        const invoiceTime = (
+            document.getElementById("fastTimeInline")?.value ||
+            document.getElementById("fastTime")?.value ||
+            getCurrentTimeStr()
+        ).trim();
+
+        const preTax = !isNaN(preTaxInput) ? preTaxInput : Math.max(0, (totalInput || 0) - tax);
+        const total = !isNaN(totalInput) ? totalInput : (preTax + tax);
+
+        if (!sellerName || !taxNumber) {
+            playBeep("error");
+            setStatus("fastWorkStatus", "لا يمكن حفظ الفاتورة بدون اسم الشركة والرقم الضريبي.");
+            return;
+        }
+        if (code && !invoiceNumber) {
+            playBeep("error");
+            setStatus("fastWorkStatus", "يجب إدخال رقم الفاتورة بعد قراءة الباركود قبل الحفظ.");
+            document.getElementById("fastInvoiceNumber")?.focus();
+            return;
+        }
+        if (!code && !invoiceNumber) {
+            playBeep("error");
+            setStatus("fastWorkStatus", "أدخل الباركود أو رقم الفاتورة أولاً.");
+            return;
+        }
+
+        const result = await saveInvoiceRecord({
+            code: code || `INV-${invoiceNumber}`,
+            invoiceNumber,
+            sellerName,
+            taxNumber,
+            preTaxAmount: preTax,
+            total,
+            tax,
+            date,
+            time: invoiceTime,
+            fromBarcodeScanner: Boolean(code)
+        });
+
+        if (result === "duplicate_trashed") {
+            setStatus("fastWorkStatus", "تم نقل الفاتورة إلى المهملات لتطابق (رقم الفاتورة + السعر + التاريخ).");
+        } else if (result === "saved") {
+            setStatus("fastWorkStatus", `تم حفظ الفاتورة (الوقت: ${invoiceTime}) ومطابقتها مع الجدول المحلي وجوجل.`);
+            clearFastWorkFields();
+        }
+    }
+
+    function distributeBarcodeToFields(rawText) {
+        const parsed = parseBarcodePayload(rawText);
+        const computedPreTax = Math.max(0, (parsed.total || 0) - (parsed.tax || 0));
+        const resolvedTime = parsed.time || getCurrentTimeStr();
+
+        document.getElementById("invoiceCodeInput").value = parsed.code;
+        document.getElementById("invoiceNumberInput").value = "";
+        document.getElementById("invoiceSellerInput").value = parsed.sellerName || "";
+        document.getElementById("invoiceTaxIdInput").value = parsed.taxNumber || "";
+        document.getElementById("invoicePreTaxInput").value = (parsed.total > 0 || parsed.tax > 0) ? computedPreTax.toFixed(2) : "";
+        document.getElementById("invoiceTaxInput").value = parsed.tax > 0 ? parsed.tax.toFixed(2) : "";
+        document.getElementById("invoiceAmountInput").value = parsed.total > 0 ? parsed.total.toFixed(2) : "";
+        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+            document.getElementById("invoiceDateInput").value = parsed.date;
+        } else if (!document.getElementById("invoiceDateInput").value) {
+            document.getElementById("invoiceDateInput").value = getTodayDateStr();
+        }
+
+        openFastWorkModal();
+        document.getElementById("fastBarcodeInput").value = parsed.code;
+        document.getElementById("fastInvoiceNumber").value = "";
+        document.getElementById("fastSellerName").value = parsed.sellerName || "";
+        document.getElementById("fastTaxId").value = parsed.taxNumber || "";
+        document.getElementById("fastPreTaxAmount").value = (parsed.total > 0 || parsed.tax > 0) ? computedPreTax.toFixed(2) : "";
+        document.getElementById("fastTax").value = parsed.tax > 0 ? parsed.tax.toFixed(2) : "";
+        document.getElementById("fastAmount").value = parsed.total > 0 ? parsed.total.toFixed(2) : "";
+        if (parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(parsed.date)) {
+            document.getElementById("fastDate").value = parsed.date;
+        } else if (!document.getElementById("fastDate").value) {
+            document.getElementById("fastDate").value = getTodayDateStr();
+        }
+        setFastWorkTimeValue(resolvedTime);
+        document.getElementById("fastInvoiceNumber")?.focus();
+
+        playBeep("success");
+        setStatus("fastWorkStatus", `تمت قراءة الباركود (الوقت: ${resolvedTime})؛ أدخل رقم الفاتورة وتأكد من اسم الشركة والرقم الضريبي للحفظ.`);
+        setStatus("invoiceStatus", "تم فتح نافذة الشغل السريع؛ أدخل رقم الفاتورة قبل الحفظ.");
+    }
+
+    function savePreferences() {
+        localStorage.setItem(STORAGE_KEYS.FAST_MODE, String(document.getElementById("fastModeCheckbox")?.checked ?? true));
+        localStorage.setItem(STORAGE_KEYS.SOUND_ALERT, String(document.getElementById("soundAlertCheckbox")?.checked ?? true));
+    }
+
+    function autoSaveSettings() {
+        localStorage.setItem(STORAGE_KEYS.SHEET_URL, (document.getElementById("sheetUrlInput")?.value || "").trim());
+        localStorage.setItem(STORAGE_KEYS.SAVE_TARGET, document.getElementById("saveTargetSelect")?.value || "local_and_sheet");
+        updateModeBadge();
+        syncBundleToLinkedFile();
+    }
+
+    function playBeep(type = "success") {
+        if (!(document.getElementById("soundAlertCheckbox")?.checked ?? true)) return;
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type === "success" ? "sine" : "sawtooth";
+            osc.frequency.value = type === "success" ? 880 : 260;
+            gain.gain.value = 0.08;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            setTimeout(() => { osc.stop(); ctx.close(); }, 140);
+        } catch {}
+    }
+
+    function applyUrlLockState(locked) {
+        const input = document.getElementById("sheetUrlInput");
+        const btn = document.getElementById("toggleLockBtn");
+        const hint = document.getElementById("urlLockHint");
+        if (input) input.disabled = locked;
+        if (btn) btn.textContent = locked ? "🔓 فتح" : "🔒 إغلاق";
+        if (hint) hint.textContent = locked ? "حالة الرابط: مغلق" : "حالة الرابط: مفتوح للتعديل";
+        localStorage.setItem(STORAGE_KEYS.URL_LOCKED, String(locked));
+        syncBundleToLinkedFile();
+    }
+
+    function toggleUrlLock() {
+        applyUrlLockState(localStorage.getItem(STORAGE_KEYS.URL_LOCKED) !== "true");
+    }
+
+    function saveSheetSettings() {
+        autoSaveSettings();
+        saveBranchName();
+        setStatus("settingsStatus", "تم حفظ جميع إعدادات الفرع والربط والتخزين المحلي.");
+    }
+
+    function updateModeBadge() {
+        const target = document.getElementById("saveTargetSelect")?.value || "local_and_sheet";
+        const url = (document.getElementById("sheetUrlInput")?.value || "").trim();
+        const badge = document.getElementById("storageModeBadge");
+        if (badge) {
+            badge.textContent = (target === "local_and_sheet" && url) ? "الوضع: تخزين محلي + مطابقة Google Sheets" : "الوضع: تخزين محلي نشط";
+        }
+    }
+
+    function requestPinAction(actionType, invoiceId = null) {
+        pendingPinAction = actionType;
+        pendingDeleteId = invoiceId;
+        const labels = {
+            clear_local: "أدخل الرمز 000 لتفريغ السجل المحلي:",
+            backup_file: "أدخل الرمز 000 لحفظ نسخة كاملة الآن:",
+            unlink_file: "أدخل الرمز 000 لإلغاء ربط الملف المحلي:",
+            delete_invoice: "أدخل الرمز 000 لنقل الفاتورة للمهملات:"
+        };
+        document.getElementById("pinActionLabel").textContent = labels[actionType] || "أدخل الرمز 000 للتأكيد:";
+        const box = document.getElementById("pinConfirmBox");
+        box?.classList.add("active");
+        const input = document.getElementById("pinCodeInput");
+        if (input) {
+            input.value = "";
+            input.focus();
+        }
+    }
+
+    function cancelPinAction() {
+        pendingPinAction = null;
+        pendingDeleteId = null;
+        document.getElementById("pinConfirmBox")?.classList.remove("active");
+        const input = document.getElementById("pinCodeInput");
+        if (input) input.value = "";
+    }
+
+    async function confirmPinAction() {
+        const entered = (document.getElementById("pinCodeInput")?.value || "").trim();
+        if (entered !== REQUIRED_PIN) {
+            playBeep("error");
+            setStatus("invoiceStatus", "الرمز غير صحيح. الرمز المطلوب هو 000.");
+            return;
+        }
+        const action = pendingPinAction;
+        const delId = pendingDeleteId;
+        cancelPinAction();
+
+        if (action === "clear_local") {
+            invoices = [];
+            await persistInvoices();
+            renderAll();
+            await syncAllToSheet();
+            setStatus("invoiceStatus", "تم تفريغ السجل المحلي ومطابقة جدول جوجل.");
+        } else if (action === "backup_file") {
+            downloadInvoicesBackupFile();
+            setStatus("settingsStatus", "تم حفظ النسخة الكاملة للإعدادات والفواتير والمهملات.");
+        } else if (action === "unlink_file") {
+            fileHandle = null;
+            localStorage.removeItem(STORAGE_KEYS.FILE_NAME);
+            const locLabel = document.getElementById("localStorageLocationLabel");
+            if (locLabel) locLabel.textContent = "مكان التخزين المحلي: التخزين الداخلي للمتصفح (افتراضي)";
+            setStatus("settingsStatus", "تم إلغاء ربط الملف المحلي.");
+        } else if (action === "delete_invoice" && delId) {
+            const target = invoices.find(x => x.id === delId);
+            if (target) {
+                moveToTrash(target, "حذف يدوي");
+            }
+            invoices = invoices.filter(x => x.id !== delId);
+            await persistInvoices();
+            renderAll();
+            const targetMode = document.getElementById("saveTargetSelect")?.value || "local_and_sheet";
+            const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+            if (targetMode === "local_and_sheet" && sheetUrl && target) {
+                await sendToGoogleSheet(sheetUrl, {
+                    action: "delete",
+                    deletedId: delId,
+                    deletedRow: buildUnifiedSheetRow(target, 0)
+                });
+            }
+            setStatus("invoiceStatus", "تم نقل الفاتورة إلى المهملات ومطابقة السجل.");
+        }
+    }
+
+    function loadState() {
+        try { setupInstallablePwa(); } catch {}
+
+        try {
+            const raw = localStorage.getItem(STORAGE_KEYS.INVOICES);
+            const parsed = raw ? JSON.parse(raw) : [];
+            invoices = Array.isArray(parsed) ? parsed.map(x => normalizeInvoiceRecord(x, currentBranch)) : [];
+        } catch { invoices = []; }
+
+        try {
+            const rawTrash = localStorage.getItem(STORAGE_KEYS.TRASH);
+            const parsedTrash = rawTrash ? JSON.parse(rawTrash) : [];
+            trashItems = Array.isArray(parsedTrash)
+                ? parsedTrash.map(tr => ({
+                    ...normalizeInvoiceRecord(tr, currentBranch),
+                    trashId: tr.trashId || `tr_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+                    trashReason: tr.trashReason || "مكرر",
+                    trashedAt: tr.trashedAt || ""
+                }))
+                : [];
+        } catch { trashItems = []; }
+
+        currentBranch = localStorage.getItem(STORAGE_KEYS.BRANCH_NAME) || "الفرع الرئيسي";
+        const branchInput = document.getElementById("branchNameInput");
+        const branchBadge = document.getElementById("currentBranchBadge");
+        if (branchInput) branchInput.value = currentBranch;
+        if (branchBadge) branchBadge.textContent = currentBranch;
+
+        removedDupesCount = parseInt(localStorage.getItem(STORAGE_KEYS.REMOVED_DUPES) || "0", 10) || 0;
+        currentFacingMode = localStorage.getItem(STORAGE_KEYS.CAMERA_FACING) || "environment";
+
+        const sheetInput = document.getElementById("sheetUrlInput");
+        if (sheetInput) sheetInput.value = localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL;
+
+        const targetSelect = document.getElementById("saveTargetSelect");
+        if (targetSelect) targetSelect.value = localStorage.getItem(STORAGE_KEYS.SAVE_TARGET) || "local_and_sheet";
+
+        const fastMode = localStorage.getItem(STORAGE_KEYS.FAST_MODE);
+        const fastCb = document.getElementById("fastModeCheckbox");
+        if (fastCb) fastCb.checked = fastMode === null ? true : fastMode === "true";
+
+        const soundAlert = localStorage.getItem(STORAGE_KEYS.SOUND_ALERT);
+        const soundCb = document.getElementById("soundAlertCheckbox");
+        if (soundCb) soundCb.checked = soundAlert === null ? true : soundAlert === "true";
+
+        const linkedFileName = localStorage.getItem(STORAGE_KEYS.FILE_NAME);
+        const locLabel = document.getElementById("localStorageLocationLabel");
+        if (linkedFileName && locLabel) {
+            locLabel.textContent = `مكان التخزين المحلي: ملف مرتبط (${linkedFileName})`;
+        }
+
+        applyUrlLockState(localStorage.getItem(STORAGE_KEYS.URL_LOCKED) === "true");
+        localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
+        localStorage.setItem(STORAGE_KEYS.TRASH, JSON.stringify(trashItems));
+        updateModeBadge();
+        syncQuickTilesUI();
+        renderAll();
+        refreshCameraList();
+    }
+
+    function getFilteredInvoices() {
+        const selectedCompany = (document.getElementById("filterCompanySelect")?.value || "").trim().toLowerCase();
+        const fromDate = (document.getElementById("filterFromDate")?.value || "").trim();
+        const toDate = (document.getElementById("filterToDate")?.value || "").trim();
+
+        return invoices.filter(item => {
+            const seller = String(item.sellerName || "").trim().toLowerCase();
+            if (selectedCompany && seller !== selectedCompany) return false;
+            const itemDate = String(item.date || "").trim();
+            if (fromDate && itemDate && itemDate < fromDate) return false;
+            if (toDate && itemDate && itemDate > toDate) return false;
+            return true;
+        });
+    }
+
+    function refreshCompanyFilterOptions() {
+        const select = document.getElementById("filterCompanySelect");
+        if (!select) return;
+        const current = select.value;
+        const companies = Array.from(new Set(
+            invoices.map(x => String(x.sellerName || "").trim()).filter(Boolean)
+        )).sort((a, b) => a.localeCompare(b, "ar"));
+
+        select.innerHTML = `<option value="">كل الشركات / البائعين (${companies.length})</option>` +
+            companies.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join("");
+        if (current && companies.includes(current)) select.value = current;
+    }
+
+    function resetFilters() {
+        document.getElementById("filterCompanySelect").value = "";
+        document.getElementById("filterFromDate").value = "";
+        document.getElementById("filterToDate").value = "";
+        renderAll();
+    }
+
+    function buildExcelBlob(list) {
+        const rows = list.map((item, i) => buildUnifiedSheetRow(item, i));
+
+        if (window.XLSX) {
+            const ws = XLSX.utils.json_to_sheet(rows, { header: UNIFIED_SHEET_HEADERS });
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "الفواتير");
+            const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+            return {
+                blob: new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }),
+                ext: "xlsx"
+            };
+        }
+
+        const headers = UNIFIED_SHEET_HEADERS;
+        const csvLines = [headers.join(",")].concat(
+            rows.map(r => headers.map(h => `"${String(r[h] ?? "").replace(/"/g, '""')}"`).join(","))
+        );
+        return {
+            blob: new Blob(["\uFEFF" + csvLines.join("\n")], { type: "text/csv;charset=utf-8;" }),
+            ext: "csv"
+        };
+    }
+
+    function exportExcelFiltered(mode) {
+        const selectedCompany = (document.getElementById("filterCompanySelect")?.value || "").trim();
+        const fromDate = (document.getElementById("filterFromDate")?.value || "").trim();
+        const toDate = (document.getElementById("filterToDate")?.value || "").trim();
+
+        const list = getFilteredInvoices();
+        if (mode === "company" && !selectedCompany) {
+            setStatus("invoiceStatus", "اختر اسم الشركة من قائمة الفلترة أولاً لتصدير ملفها.");
+            return;
+        }
+        if (!list.length) {
+            setStatus("invoiceStatus", "لا توجد فواتير مطابقة للفلتر الحالي لتصديرها.");
+            return;
+        }
+
+        const { blob, ext } = buildExcelBlob(list);
+        const safeName = (mode === "company" ? selectedCompany : "جميع_الفواتير").replace(/[\\/:*?"<>|]/g, "_");
+        const dateTag = (fromDate || toDate) ? `_${fromDate || "البداية"}_إلى_${toDate || "اليوم"}` : "";
+        const fileName = `فواتير_${safeName}${dateTag}.${ext}`;
+
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob);
+        a.download = fileName;
+        a.click();
+        URL.revokeObjectURL(a.href);
+        setStatus("invoiceStatus", `تم تصدير ملف الإكسل (${fileName}) بنجاح.`);
+    }
+
+    async function shareExcelFiltered() {
+        const list = getFilteredInvoices();
+        if (!list.length) {
+            setStatus("invoiceStatus", "لا توجد فواتير مطابقة للفلتر الحالي لإرسالها.");
+            return;
+        }
+        const selectedCompany = (document.getElementById("filterCompanySelect")?.value || "").trim() || "جميع_الفواتير";
+        const { blob, ext } = buildExcelBlob(list);
+        const fileName = `فواتير_${selectedCompany.replace(/[\\/:*?"<>|]/g, "_")}.${ext}`;
+        const file = new File([blob], fileName, { type: blob.type });
+
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({
+                    title: "ملف فواتير إكسل",
+                    text: `تقرير الفواتير (${list.length} فاتورة)`,
+                    files: [file]
+                });
+                setStatus("invoiceStatus", "تم فتح نافذة مشاركة ملف الإكسل بنجاح.");
+                return;
+            } catch {}
+        }
+        exportExcelFiltered("all");
+        setStatus("invoiceStatus", "تم تنزيل ملف الإكسل لتتمكن من إرساله مباشرة عبر واتساب أو البريد.");
+    }
+
+    function renderStats() {
+        const list = getFilteredInvoices();
+        const sumAmt = list.reduce((a, x) => a + (Number(x.amount ?? x.total) || 0), 0);
+        const sumTax = list.reduce((a, x) => a + (Number(x.tax) || 0), 0);
+        const countEl = document.getElementById("countInvoices");
+        const sumAmtEl = document.getElementById("sumAmounts");
+        const sumTaxEl = document.getElementById("sumTaxes");
+        const dupesEl = document.getElementById("countRemovedDupes");
+        const trashBadge = document.getElementById("trashCountBadge");
+        if (countEl) countEl.textContent = String(list.length);
+        if (sumAmtEl) sumAmtEl.textContent = sumAmt.toFixed(2);
+        if (sumTaxEl) sumTaxEl.textContent = sumTax.toFixed(2);
+        if (dupesEl) dupesEl.textContent = String(trashItems.length);
+        if (trashBadge) trashBadge.textContent = String(trashItems.length);
+    }
+
+    function renderTable() {
+        const tbody = document.getElementById("invoicesTableBody");
+        const list = getFilteredInvoices();
+        const note = document.getElementById("filterSummaryNote");
+        if (note) {
+            note.textContent = `المعروض: ${list.length} من ${invoices.length} فاتورة | الفرع: ${currentBranch}`;
+        }
+        if (!tbody) return;
+        if (!list.length) {
+            tbody.innerHTML = `<tr><td colspan="13" style="text-align:center;color:#94a3b8;padding:14px;">لا توجد فواتير مطابقة للفلتر الحالي</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = list.map((item, i) => {
+            const norm = normalizeInvoiceRecord(item, currentBranch);
+            return `
+            <tr>
+                <td class="row-num">${i + 1}</td>
+                <td>${escapeHtml(norm.branch)}</td>
+                <td><strong>${escapeHtml(norm.invoiceNumber || "-")}</strong></td>
+                <td><strong>${escapeHtml(norm.manualInvoiceNumber || "-")}</strong></td>
+                <td>${escapeHtml(norm.sellerName || "-")}</td>
+                <td>${escapeHtml(norm.taxNumber || "-")}</td>
+                <td style="color:#93c5fd;font-weight:700;">${norm.preTaxAmount.toFixed(2)}</td>
+                <td>${norm.tax.toFixed(2)}</td>
+                <td style="color:#6ee7b7;font-weight:700;">${norm.total.toFixed(2)}</td>
+                <td>${escapeHtml(norm.date || "")}</td>
+                <td>${escapeHtml(norm.time || "")}</td>
+                <td class="code-cell">${escapeHtml(norm.code)}</td>
+                <td><button type="button" class="btn-danger" style="min-height:28px;padding:3px 8px;font-size:0.74rem;" onclick="requestPinAction('delete_invoice', '${norm.id}')">حذف</button></td>
+            </tr>
+        `;
+        }).join("");
+    }
+
+    function renderTrash() {
+        const listEl = document.getElementById("trashList");
+        if (!listEl) return;
+        if (!trashItems.length) {
+            listEl.innerHTML = `<div class="small-note">سلة المهملات فارغة حالياً.</div>`;
+            return;
+        }
+        listEl.innerHTML = trashItems.map(item => `
+            <div class="trash-item">
+                <div>
+                    <strong>رقم: ${escapeHtml(item.invoiceNumber || "-")}</strong> |
+                    <span>سعر: ${(Number(item.amount ?? item.total) || 0).toFixed(2)}</span> |
+                    <span>تاريخ: ${escapeHtml(item.date || "-")}</span>
+                    <div class="small-note" style="margin-top:2px;">السبب: ${escapeHtml(item.trashReason || "مكرر")}</div>
+                </div>
+                <button type="button" class="btn-primary" style="min-height:28px;padding:3px 9px;font-size:0.74rem;" onclick="restoreFromTrash('${item.trashId}')">استرجاع</button>
+            </div>
+        `).join("");
+    }
+
+    function toggleTrashBox() {
+        document.getElementById("trashBox")?.classList.toggle("active");
+        renderTrash();
+    }
+
+    function moveToTrash(record, reason = "تكرار رقم الفاتورة والسعر والتاريخ") {
+        trashItems.unshift({
+            ...normalizeInvoiceRecord(record, currentBranch),
+            trashId: Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+            trashReason: reason,
+            trashedAt: new Date().toLocaleString("ar-SA")
+        });
+        persistTrash();
+        renderTrash();
+    }
+
+    async function restoreFromTrash(trashId) {
+        const idx = trashItems.findIndex(x => x.trashId === trashId);
+        if (idx === -1) return;
+        const [restored] = trashItems.splice(idx, 1);
+        const cleanRestored = normalizeInvoiceRecord(restored, currentBranch);
+        invoices.unshift(cleanRestored);
+        persistTrash();
+        await persistInvoices();
+        renderAll();
+        renderTrash();
+        const targetMode = document.getElementById("saveTargetSelect")?.value || "local_and_sheet";
+        const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        if (targetMode === "local_and_sheet" && sheetUrl) {
+            await syncAllToSheet();
+        }
+        setStatus("invoiceStatus", "تم استرجاع الفاتورة ومطابقة جدول جوجل مع السجل المحلي.");
+    }
+
+    function emptyTrash() {
+        trashItems = [];
+        persistTrash();
+        renderStats();
+        renderTrash();
+    }
+
+    function renderAll() {
+        refreshCompanyFilterOptions();
+        renderStats();
+        renderTable();
+        renderTrash();
+    }
+
+    function extractInvoiceOrRefFromText(text) {
+        const re = /(?:invoice[\s_#-]*no|invoice[\s_#-]*number|inv[\s_#-]*no|inv[\s_#-]*id|inv|ref[\s_#-]*no|ref[\s_#-]*id|reference|رقم\s*الفاتورة|رقم\s*المرجع|مرجع|فاتورة)[\s:=#-]*([A-Za-z0-9\-\/_]+)/i;
+        const m = String(text || "").match(re);
+        return (m && m[1]) ? m[1].trim() : "";
+    }
+
+    function parseBarcodePayload(rawText) {
+        const text = String(rawText || "").trim();
+        let sellerName = "", taxNumber = "", invoiceNumber = "", invoiceDate = "", invoiceTime = "";
+        let total = 0, tax = 0;
+
+        if (/^[A-Za-z0-9+/=]{20,}$/.test(text.replace(/\s+/g, ""))) {
+            try {
+                const binary = atob(text.replace(/\s+/g, ""));
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const decoder = new TextDecoder("utf-8");
+                const tags = {};
+                let idx = 0;
+                while (idx + 1 < bytes.length) {
+                    const tag = bytes[idx], len = bytes[idx + 1];
+                    idx += 2;
+                    if (idx + len > bytes.length) break;
+                    tags[tag] = decoder.decode(bytes.slice(idx, idx + len));
+                    idx += len;
+                }
+                if (tags[1]) sellerName = tags[1].trim();
+                if (tags[2]) taxNumber = tags[2].trim();
+                if (tags[3]) {
+                    const dtFromTag3 = extractDateAndTimeFromText(tags[3].trim());
+                    invoiceDate = dtFromTag3.date;
+                    invoiceTime = dtFromTag3.time;
+                }
+                if (tags[4]) total = parseFloat(tags[4]) || 0;
+                if (tags[5]) tax = parseFloat(tags[5]) || 0;
+                if (tags[6]) invoiceNumber = tags[6].trim();
+            } catch {}
+        }
+
+        if (!invoiceNumber) invoiceNumber = extractInvoiceOrRefFromText(text);
+        if (!invoiceDate || !invoiceTime) {
+            const dtFromText = extractDateAndTimeFromText(text);
+            if (!invoiceDate && dtFromText.date) invoiceDate = dtFromText.date;
+            if (!invoiceTime && dtFromText.time) invoiceTime = dtFromText.time;
+        }
+        return { code: text, invoiceNumber, sellerName, taxNumber, total, tax, date: invoiceDate, time: invoiceTime };
+    }
+
+    async function refreshCameraList() {
+        try {
+            if (!window.Html5Qrcode) return;
+            const devices = await Html5Qrcode.getCameras();
+            availableCameras = Array.isArray(devices) ? devices : [];
+            const select = document.getElementById("cameraSelect");
+            if (!select) return;
+            const savedCamId = localStorage.getItem(STORAGE_KEYS.CAMERA_ID) || "";
+            const currentVal = select.value || savedCamId;
+            select.innerHTML = `<option value="">تلقائي (الخلفية أولاً)</option>` +
+                availableCameras.map((cam, idx) =>
+                    `<option value="${escapeHtml(cam.id)}">${escapeHtml(cam.label || ("كاميرا " + (idx + 1)))}</option>`
+                ).join("");
+            if (currentVal && availableCameras.some(c => c.id === currentVal)) select.value = currentVal;
+        } catch {}
+    }
+
+    async function startCamera() {
+        if (isCameraRunning) return;
+        if (!window.Html5Qrcode) {
+            setStatus("scannerStatus", "مكتبة قراءة الكاميرا قيد التحميل، أعد المحاولة خلال لحظة.");
+            return;
+        }
+        if (!html5QrCode) {
+            html5QrCode = new Html5Qrcode("qr-reader");
+        }
+        const scanConfig = {
+            fps: 12,
+            qrbox: (viewfinderWidth, viewfinderHeight) => {
+                const edge = Math.max(160, Math.min(260, Math.floor(Math.min(viewfinderWidth, viewfinderHeight) * 0.72)));
+                return { width: edge, height: Math.floor(edge * 0.75) };
+            },
+            aspectRatio: 1.333334,
+            rememberLastUsedCamera: true
+        };
+        const selectedDeviceId = document.getElementById("cameraSelect")?.value || localStorage.getItem(STORAGE_KEYS.CAMERA_ID) || "";
+        const attempts = selectedDeviceId
+            ? [selectedDeviceId]
+            : [{ facingMode: currentFacingMode }, { facingMode: currentFacingMode === "environment" ? "user" : "environment" }];
+
+        if (availableCameras.length === 0) await refreshCameraList();
+        if (availableCameras.length > 0) {
+            const backCam = availableCameras.find(c => /back|rear|environment|خلف/i.test(c.label || ""));
+            if (backCam && !attempts.includes(backCam.id)) attempts.push(backCam.id);
+            if (!attempts.includes(availableCameras[0].id)) attempts.push(availableCameras[0].id);
+        }
+
+        for (const source of attempts) {
+            try {
+                await html5QrCode.start(source, scanConfig, onScanSuccess, () => {});
+                isCameraRunning = true;
+                await refreshCameraList();
+                setStatus("scannerStatus", "📷 الكاميرا تعمل الآن...");
+                return;
+            } catch {}
+        }
+        isCameraRunning = false;
+        setStatus("scannerStatus", "تعذر فتح الكاميرا مباشرة؛ يمكنك استخدام زر التصوير أو إرفاق صورة.");
+    }
+
+    async function switchCameraFacing() {
+        currentFacingMode = currentFacingMode === "environment" ? "user" : "environment";
+        localStorage.setItem(STORAGE_KEYS.CAMERA_FACING, currentFacingMode);
+        localStorage.removeItem(STORAGE_KEYS.CAMERA_ID);
+        const select = document.getElementById("cameraSelect");
+        if (select) select.value = "";
+        if (isCameraRunning) await stopCamera(true);
+        await startCamera();
+        syncBundleToLinkedFile();
+    }
+
+    async function onCameraSelectChange() {
+        const selectedId = document.getElementById("cameraSelect")?.value || "";
+        localStorage.setItem(STORAGE_KEYS.CAMERA_ID, selectedId);
+        if (isCameraRunning) await stopCamera(true);
+        await startCamera();
+        syncBundleToLinkedFile();
+    }
+
+    async function stopCamera(silent = false) {
+        if (!html5QrCode || !isCameraRunning) return;
+        try { await html5QrCode.stop(); } catch {}
+        isCameraRunning = false;
+        if (!silent) setStatus("scannerStatus", "تم إيقاف الكاميرا.");
+    }
+
+    async function onScanSuccess(decodedText) {
+        const clean = String(decodedText || "").trim();
+        const nowMs = Date.now();
+        if (!clean || isProcessingScan || (clean === lastScannedText && nowMs - lastScannedTime < 2000)) return;
+        isProcessingScan = true;
+        lastScannedText = clean;
+        lastScannedTime = nowMs;
+        distributeBarcodeToFields(clean);
+        setTimeout(() => { isProcessingScan = false; }, 700);
+    }
+
+    async function handleImageUpload(event) {
+        const file = event.target.files && event.target.files[0];
+        if (!file) return;
+        try {
+            if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
+            const decodedText = await html5QrCode.scanFile(file, true);
+            await onScanSuccess(decodedText);
+        } catch {
+            playBeep("error");
+            setStatus("scannerStatus", "لم يتم التعرف على باركود واضح في الصورة.");
+        } finally {
+            event.target.value = "";
+        }
+    }
+
+    function isDuplicateInvoice(invoiceNumber, total, date) {
+        const num = String(invoiceNumber || "").trim().toLowerCase();
+        if (!num) return false;
+        const amt = (Number(total) || 0).toFixed(2);
+        const dt = String(date || "").trim();
+        return invoices.some(item =>
+            String(item.invoiceNumber || "").trim().toLowerCase() === num &&
+            (Number(item.amount ?? item.total) || 0).toFixed(2) === amt &&
+            String(item.date || "").trim() === dt
+        );
+    }
+
+    async function removeAllDuplicates() {
+        const seen = new Set();
+        const kept = [];
+        let moved = 0;
+
+        for (const item of invoices) {
+            const num = String(item.invoiceNumber || "").trim().toLowerCase();
+            const key = `${num}|${(Number(item.amount ?? item.total) || 0).toFixed(2)}|${String(item.date || "").trim()}`;
+            if (num && seen.has(key)) {
+                moveToTrash(item, "تكرار رقم الفاتورة + السعر + التاريخ");
+                moved++;
+            } else {
+                if (num) seen.add(key);
+                kept.push(item);
+            }
+        }
+
+        if (moved > 0) {
+            invoices = kept;
+            removedDupesCount += moved;
+            localStorage.setItem(STORAGE_KEYS.REMOVED_DUPES, String(removedDupesCount));
+            await persistInvoices();
+            renderAll();
+            const targetMode = document.getElementById("saveTargetSelect")?.value || "local_and_sheet";
+            const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+            if (targetMode === "local_and_sheet" && sheetUrl) {
+                await syncAllToSheet();
+            }
+            setStatus("invoiceStatus", `تم نقل ${moved} فاتورة مكررة إلى المهملات ومطابقة جدول جوجل.`);
+        } else {
+            setStatus("invoiceStatus", "لا توجد فواتير مكررة (رقم + سعر + تاريخ).");
+        }
+    }
+
+    async function saveInvoiceRecord({
+        code,
+        invoiceNumber = "",
+        sellerName = "",
+        taxNumber = "",
+        preTaxAmount = null,
+        total = 0,
+        tax = 0,
+        date = "",
+        time = "",
+        fromBarcodeScanner = false
+    }) {
+        const cleanCode = String(code || "").trim();
+        const cleanInvoiceNumber = String(invoiceNumber || "").trim();
+        const cleanSeller = String(sellerName || "").trim();
+        const cleanTaxId = String(taxNumber || "").trim();
+        const cleanDate = String(date || "").trim() || getTodayDateStr();
+        const cleanTax = Number(tax) || 0;
+        const rawTotal = Number(total) || 0;
+        const cleanPreTax = preTaxAmount !== null && !isNaN(parseFloat(preTaxAmount))
+            ? (Number(preTaxAmount) || 0)
+            : Math.max(0, rawTotal - cleanTax);
+        const cleanTotal = rawTotal > 0 ? rawTotal : (cleanPreTax + cleanTax);
+
+        if (!cleanCode && !cleanInvoiceNumber) return "empty";
+
+        if (!cleanSeller || !cleanTaxId) {
+            playBeep("error");
+            setStatus("invoiceStatus", "لم يتم الحفظ: يجب توفر اسم الشركة والرقم الضريبي.");
+            return "missing_company_or_tax";
+        }
+
+        if (fromBarcodeScanner && !cleanInvoiceNumber) {
+            playBeep("error");
+            setStatus("invoiceStatus", "لم يتم الحفظ: أدخل رقم الفاتورة بعد قراءة الباركود أولاً.");
+            return "missing_invoice_number";
+        }
+
+        const cleanTime = String(time || "").trim() || getCurrentTimeStr();
+        const manualInvNo = !fromBarcodeScanner ? cleanInvoiceNumber : "";
+        const record = normalizeInvoiceRecord({
+            id: Date.now() + "_" + Math.random().toString(36).slice(2, 7),
+            branch: currentBranch,
+            code: cleanCode || `INV-${cleanInvoiceNumber}`,
+            invoiceNumber: cleanInvoiceNumber,
+            manualInvoiceNumber: manualInvNo,
+            fromBarcodeScanner: Boolean(fromBarcodeScanner),
+            sellerName: cleanSeller,
+            taxNumber: cleanTaxId,
+            preTaxAmount: cleanPreTax,
+            date: cleanDate,
+            time: cleanTime,
+            tax: cleanTax,
+            total: cleanTotal,
+            amount: cleanTotal
+        }, currentBranch);
+
+        if (isDuplicateInvoice(cleanInvoiceNumber, cleanTotal, cleanDate)) {
+            moveToTrash(record, "تكرر رقم الفاتورة مع السعر والتاريخ");
+            removedDupesCount += 1;
+            localStorage.setItem(STORAGE_KEYS.REMOVED_DUPES, String(removedDupesCount));
+            renderAll();
+            playBeep("error");
+            setStatus("invoiceStatus", "الفاتورة مكررة (رقم الفاتورة + السعر + التاريخ) وتم نقلها للمهملات ولم تُحفظ.");
+            return "duplicate_trashed";
+        }
+
+        invoices.unshift(record);
+        await persistInvoices();
+        renderAll();
+        playBeep("success");
+        resetFormInputs();
+
+        const target = document.getElementById("saveTargetSelect")?.value || "local_and_sheet";
+        const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        if (target === "local_and_sheet" && sheetUrl) {
+            await sendToGoogleSheet(sheetUrl, {
+                action: "add",
+                invoice: record,
+                row: buildUnifiedSheetRow(record, 0),
+                rows: invoices.map((inv, idx) => buildUnifiedSheetRow(inv, idx))
+            });
+        }
+        return "saved";
+    }
+
+    function resetFormInputs() {
+        ["invoiceCodeInput", "invoiceNumberInput", "invoiceSellerInput", "invoiceTaxIdInput", "invoicePreTaxInput", "invoiceAmountInput", "invoiceTaxInput"].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.value = "";
+        });
+        const dateEl = document.getElementById("invoiceDateInput");
+        if (dateEl) dateEl.value = getTodayDateStr();
+    }
+
+    async function handleAddInvoice(e) {
+        e.preventDefault();
+        const codeVal = document.getElementById("invoiceCodeInput")?.value.trim() || "";
+        await saveInvoiceRecord({
+            code: codeVal,
+            invoiceNumber: document.getElementById("invoiceNumberInput")?.value.trim() || "",
+            sellerName: document.getElementById("invoiceSellerInput")?.value.trim() || "",
+            taxNumber: document.getElementById("invoiceTaxIdInput")?.value.trim() || "",
+            preTaxAmount: parseFloat(document.getElementById("invoicePreTaxInput")?.value),
+            total: parseFloat(document.getElementById("invoiceAmountInput")?.value) || 0,
+            tax: parseFloat(document.getElementById("invoiceTaxInput")?.value) || 0,
+            date: document.getElementById("invoiceDateInput")?.value || getTodayDateStr(),
+            fromBarcodeScanner: Boolean(codeVal)
+        });
+    }
+
+    async function persistInvoices() {
+        localStorage.setItem(STORAGE_KEYS.INVOICES, JSON.stringify(invoices));
+        await syncBundleToLinkedFile();
+    }
+
+    function persistTrash() {
+        localStorage.setItem(STORAGE_KEYS.TRASH, JSON.stringify(trashItems));
+        syncBundleToLinkedFile();
+    }
+
+    async function sendToGoogleSheet(url, payload) {
+        const unifiedRows = invoices.map((item, idx) => buildUnifiedSheetRow(item, idx));
+        const finalPayload = {
+            ...payload,
+            branch: currentBranch,
+            headers: UNIFIED_SHEET_HEADERS,
+            rows: payload.rows || unifiedRows,
+            invoices: invoices.map(item => normalizeInvoiceRecord(item, currentBranch))
+        };
+        try {
+            await fetch(url, {
+                method: "POST",
+                mode: "no-cors",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(finalPayload)
+            });
+            const msg = `تم الحفظ محلياً وإرسال المطابقة إلى Google Sheets (${unifiedRows.length} صف بنفس أعمدة الجدول المحلي).`;
+            setStatus("invoiceStatus", msg);
+            setStatus("settingsStatus", msg);
+        } catch {
+            setStatus("invoiceStatus", "تم الحفظ محلياً (تعذر الاتصال الفوري بجدول جوجل).");
+        }
+    }
+
+    async function syncAllToSheet() {
+        const sheetUrl = (localStorage.getItem(STORAGE_KEYS.SHEET_URL) || DEFAULT_SHEET_URL).trim();
+        if (!sheetUrl) {
+            setStatus("settingsStatus", "أدخل رابط Google Apps Script أولاً.");
+            return;
+        }
+        const unifiedRows = invoices.map((item, idx) => buildUnifiedSheetRow(item, idx));
+        await sendToGoogleSheet(sheetUrl, {
+            action: "sync_all",
+            headers: UNIFIED_SHEET_HEADERS,
+            rows: unifiedRows,
+            invoices: invoices.map(item => normalizeInvoiceRecord(item, currentBranch)),
+            trash: trashItems
+        });
+    }
+
+    function setStatus(id, msg) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = msg;
+    }
+
+    function escapeHtml(s) {
+        return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+        try {
+            const d1 = document.getElementById("invoiceDateInput");
+            const d2 = document.getElementById("fastDate");
+            const today = getTodayDateStr();
+            if (d1 && !d1.value) d1.value = today;
+            if (d2 && !d2.value) d2.value = today;
+            setFastWorkTimeValue(getCurrentTimeStr());
+            initTouchSheetGestures();
+            loadState();
+        } catch (err) {
+            console.error("App startup error:", err);
+        }
+    });
+</script>
+</body>
+</html>
