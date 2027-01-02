@@ -1,0 +1,923 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <meta name="theme-color" content="#10b981">
+    <title>قارئ الفواتير والباركود - ZATCA</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', 'Segoe UI', Tahoma, Arial, sans-serif;
+            background-color: #0f172a;
+            color: #f8fafc;
+        }
+        table.excel-table {
+            width: 100%;
+            min-width: 860px;
+            border-collapse: collapse;
+            font-size: 12px;
+        }
+        table.excel-table th, table.excel-table td {
+            border: 1px solid #334155;
+            padding: 7px 8px;
+            text-align: right;
+            white-space: nowrap;
+        }
+        table.excel-table thead th {
+            background-color: #1e3a2f;
+            color: #d1fae5;
+            border-bottom: 2px solid #10b981;
+            font-weight: 700;
+        }
+        table.excel-table tbody tr:hover {
+            background-color: rgba(16, 185, 129, 0.1);
+        }
+    </style>
+</head>
+<body class="p-2.5 sm:p-4 min-h-screen">
+<div class="max-w-7xl mx-auto space-y-3">
+
+    <!-- Quick Toolbar -->
+    <div class="grid grid-cols-4 sm:grid-cols-8 gap-1.5 bg-[#1e293b] border border-[#334155] rounded-2xl p-2">
+        <button type="button" onclick="startCamera()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-300 text-[11px] font-bold cursor-pointer"><span>📷</span><span>تشغيل</span></button>
+        <button type="button" onclick="switchCameraFacing()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-amber-500/20 border border-amber-500 text-amber-300 text-[11px] font-bold cursor-pointer"><span>🔄</span><span>تبديل</span></button>
+        <button type="button" onclick="stopCamera()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-rose-500/20 border border-rose-500 text-rose-300 text-[11px] font-bold cursor-pointer"><span>⏹️</span><span>إيقاف</span></button>
+        <label class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-teal-500/20 border border-teal-500 text-teal-300 text-[11px] font-bold cursor-pointer">
+            <span>📸</span><span>تصوير</span>
+            <input type="file" accept="image/*" capture="environment" class="hidden" onchange="handleImageUpload(event)">
+        </label>
+        <label class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-sky-500/20 border border-sky-500 text-sky-300 text-[11px] font-bold cursor-pointer">
+            <span>🖼️</span><span>صورة</span>
+            <input type="file" accept="image/*" class="hidden" onchange="handleImageUpload(event)">
+        </label>
+        <button type="button" onclick="checkGoogleSheetConnection()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-emerald-500/20 border border-emerald-500 text-emerald-300 text-[11px] font-bold cursor-pointer"><span>🔌</span><span>فحص الربط</span></button>
+        <button type="button" id="toggleDeleteModeBtn" onclick="toggleDeleteMode()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer">🗑️ تفعيل الحذف</button>
+        <button type="button" onclick="toggleMoreSection()" class="flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-[#0b1220] border border-[#334155] text-slate-200 text-[11px] font-bold cursor-pointer"><span>⚙️</span><span>الإعدادات</span></button>
+    </div>
+
+    <!-- Branch & Cloud Status -->
+    <div class="bg-[#1e293b] border border-[#334155] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2 text-xs">
+            <span class="text-slate-400">الفرع:</span>
+            <span id="currentBranchBadge" class="bg-emerald-500/20 border border-emerald-500/50 text-emerald-300 px-2.5 py-1 rounded-full font-bold">الفرع الرئيسي</span>
+            <span id="cloudStatusPill" class="bg-amber-500/20 border border-amber-500/50 text-amber-300 px-2.5 py-1 rounded-full font-bold">⏳ جاري الفحص...</span>
+            <span id="cloudStatusDetail" class="text-slate-400"></span>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="toggleBarcodeCol()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">👁️ عمود الباركود</button>
+            <button type="button" onclick="checkGoogleSheetConnection()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">🔌 فحص الاتصال</button>
+        </div>
+    </div>
+
+    <!-- Settings Panel -->
+    <div id="moreSection" class="hidden bg-[#1e293b] border border-[#334155] rounded-2xl p-4 space-y-3">
+        <h2 class="text-sm font-bold text-emerald-300">⚙️ الفحص والإعدادات (الفرع / السحابة / التخزين المحلي)</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div class="flex gap-2">
+                <input type="text" id="branchNameInput" placeholder="اسم الفرع" class="flex-1 bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <button type="button" onclick="saveBranchName()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">حفظ الفرع</button>
+            </div>
+            <div class="flex flex-wrap gap-2">
+                <input type="url" id="sheetUrlInput" placeholder="رابط Google Apps Script (/exec)" class="flex-1 min-w-[200px] bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs font-mono text-sky-300">
+                <button type="button" id="sheetUrlLockBtn" onclick="handleSheetUrlAction()" class="bg-amber-500 text-slate-950 text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">🔓 فتح للتعديل (000)</button>
+                <button type="button" onclick="syncAllToSheet()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">🔄 مزامنة الكل</button>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="cloudToggleBtn" onclick="toggleCloudEnabled()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">☁️ السحابة: مفعّلة</button>
+            <button type="button" onclick="chooseLocalStorageFile()" class="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">📂 تحديد ملف محلي (.xlsx)</button>
+            <button type="button" onclick="saveLocalFileNow()" class="bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">💾 حفظ الملف المحلي</button>
+            <button type="button" onclick="unlinkLocalStorageFile()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">🔌 إلغاء الربط</button>
+        </div>
+        <div id="localFileStatusLabel" class="text-[11px] text-slate-400">مكان التخزين المحلي: التخزين الداخلي للمتصفح</div>
+        <div id="pinConfirmBox" class="hidden flex-wrap items-center gap-2 p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/40">
+            <span id="pinActionLabel" class="text-xs font-bold text-amber-200">أدخل الرمز 000 للتأكيد:</span>
+            <input type="password" id="pinCodeInput" inputmode="numeric" maxlength="6" placeholder="000" class="w-24 bg-[#0b1220] border border-[#334155] rounded-lg px-2 py-1 text-xs">
+            <button type="button" onclick="confirmPinForSheetUrl()" class="bg-emerald-500 text-slate-950 text-xs font-bold px-3 py-1 rounded-lg cursor-pointer">تأكيد</button>
+            <button type="button" onclick="cancelPinForSheetUrl()" class="bg-slate-700 text-white text-xs font-bold px-3 py-1 rounded-lg cursor-pointer">إلغاء</button>
+        </div>
+        <div id="settingsStatus" class="text-xs text-emerald-400 min-h-[16px]"></div>
+    </div>
+
+    <!-- Scanner & Form -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+        <div class="bg-[#1e293b] border border-[#334155] rounded-2xl p-3">
+            <h2 class="text-xs font-bold text-slate-200 mb-2">📷 الماسح الضوئي المباشر</h2>
+            <div class="bg-[#0b1220] border border-dashed border-slate-600 rounded-xl p-2 min-h-[160px]">
+                <div id="qr-reader"></div>
+            </div>
+            <div id="scannerStatus" class="text-xs text-emerald-400 mt-2 min-h-[16px]"></div>
+        </div>
+
+        <div class="bg-[#1e293b] border border-[#334155] rounded-2xl p-3">
+            <h2 class="text-xs font-bold text-slate-200 mb-2">✍️ إضافة فاتورة جديدة</h2>
+            <form onsubmit="handleAddInvoice(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input type="text" id="invoiceCodeInput" placeholder="الباركود / QR" required oninput="onBarcodeTextChanged()" class="sm:col-span-2 bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="invoiceNumberInput" placeholder="رقم الفاتورة (يدوي)" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="invoiceSellerInput" placeholder="اسم الشركة / البائع" required class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="text" id="invoiceTaxIdInput" placeholder="الرقم الضريبي" required class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="number" step="0.01" id="invoiceTaxInput" placeholder="الضريبة" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="number" step="0.01" id="invoiceAmountInput" placeholder="المبلغ الإجمالي" required class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="date" id="invoiceDateInput" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <input type="time" id="invoiceTimeInput" step="1" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <button type="submit" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs py-2 rounded-xl cursor-pointer">➕ حفظ ومطابقة</button>
+            </form>
+            <div id="invoiceStatus" class="text-xs text-emerald-400 mt-2 min-h-[16px]"></div>
+        </div>
+    </div>
+
+    <!-- Invoices Table Card -->
+    <div class="bg-[#1e293b] border border-[#334155] rounded-2xl p-3 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-slate-200">📊 سجل الفواتير</h2>
+            <div class="flex flex-wrap items-center gap-2">
+                <div class="inline-flex flex-wrap bg-[#0b1220] border border-[#334155] rounded-xl p-1 gap-1">
+                    <button type="button" id="tabLocalBtn" onclick="switchDataSource('local')" class="px-3 py-1 rounded-lg text-xs font-bold bg-emerald-500 text-slate-950 cursor-pointer">💻 التخزين المحلي</button>
+                    <button type="button" id="tabCloudBtn" onclick="switchDataSource('sheet')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 cursor-pointer">☁️ التخزين السحابي</button>
+                    <button type="button" id="tabDiffBtn" onclick="switchDataSource('diff')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 cursor-pointer">⚖️ الفروقات</button>
+                    <button type="button" id="tabMismatchBtn" onclick="switchDataSource('mismatch')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 cursor-pointer">⚠️ غير مطابقة</button>
+                    <button type="button" id="tabDuplicatesBtn" onclick="switchDataSource('duplicates')" class="px-3 py-1 rounded-lg text-xs font-bold text-slate-400 cursor-pointer">🔁 المكررات</button>
+                </div>
+                <select id="duplicateSourceSelect" onchange="renderTable()" title="مصدر فحص المكررات" class="hidden bg-[#0b1220] border border-purple-500/60 text-purple-200 text-xs font-bold px-2.5 py-1.5 rounded-xl cursor-pointer">
+                    <option value="local">💻 مكررات المحلي</option>
+                    <option value="sheet">☁️ مكررات السحابي</option>
+                </select>
+                <button type="button" id="transferAllDiffBtn" onclick="transferAllDiffs()" class="hidden bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">🔄 نقل الكل للمصدر الآخر</button>
+                <button type="button" id="refreshSheetBtn" onclick="fetchGoogleSheetInvoices()" class="hidden bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">🔄 تحديث من جوجل</button>
+                <button type="button" onclick="exportFilteredExcel()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-bold px-3 py-1.5 rounded-xl cursor-pointer">📥 تصدير إكسل</button>
+            </div>
+        </div>
+
+        <!-- Delete Confirmation Bar (Inline, no alert/confirm) -->
+        <div id="deleteConfirmBar" class="hidden flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-rose-500/15 border border-rose-500/40">
+            <span id="deleteConfirmText" class="text-xs font-bold text-rose-200">تأكيد حذف الفاتورة؟</span>
+            <div class="flex gap-2">
+                <button type="button" onclick="confirmDeleteInvoice()" class="bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold px-3 py-1 rounded-lg cursor-pointer">نعم، احذف</button>
+                <button type="button" onclick="cancelDeleteInvoice()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-1 rounded-lg cursor-pointer">إلغاء</button>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2">
+            <select id="filterCompanySelect" onchange="renderTable()" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+                <option value="">كل الشركات / البائعين</option>
+            </select>
+            <input type="date" id="filterFromDate" onchange="renderTable()" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+            <input type="date" id="filterToDate" onchange="renderTable()" class="bg-[#0b1220] border border-[#334155] rounded-xl px-3 py-2 text-xs">
+            <button type="button" onclick="resetFilters()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer">إعادة ضبط الفلتر</button>
+        </div>
+
+        <!-- Stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-5 gap-2">
+            <div class="bg-[#0b1220] border border-[#334155] rounded-xl p-2 text-center">
+                <div class="text-[10px] text-slate-400">عدد الفواتير</div>
+                <div id="countInvoices" class="text-base font-extrabold text-emerald-400">0</div>
+            </div>
+            <div class="bg-[#0b1220] border border-[#334155] rounded-xl p-2 text-center">
+                <div class="text-[10px] text-slate-400">قبل الضريبة</div>
+                <div id="sumPreTax" class="text-base font-extrabold text-sky-400">0.00</div>
+            </div>
+            <div class="bg-[#0b1220] border border-[#334155] rounded-xl p-2 text-center">
+                <div class="text-[10px] text-slate-400">الضريبة</div>
+                <div id="sumTaxes" class="text-base font-extrabold text-amber-400">0.00</div>
+            </div>
+            <div class="bg-[#0b1220] border border-[#334155] rounded-xl p-2 text-center">
+                <div class="text-[10px] text-slate-400">الإجمالي</div>
+                <div id="sumAmounts" class="text-base font-extrabold text-emerald-300">0.00</div>
+            </div>
+            <div class="bg-[#0b1220] border border-[#334155] rounded-xl p-2 text-center col-span-2 sm:col-span-1">
+                <div class="text-[10px] text-slate-400">المصدر النشط</div>
+                <div id="activeSourceLabel" class="text-xs font-extrabold text-white mt-1">محلي 💻</div>
+            </div>
+        </div>
+
+        <!-- Table -->
+        <div class="overflow-x-auto rounded-xl border border-[#334155] bg-[#0b1220]">
+            <table class="excel-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>الفرع</th>
+                        <th>رقم الفاتورة</th>
+                        <th>اسم الشركة / البائع</th>
+                        <th>الرقم الضريبي</th>
+                        <th>قبل الضريبة</th>
+                        <th>الضريبة</th>
+                        <th>الإجمالي</th>
+                        <th>التاريخ</th>
+                        <th>الوقت</th>
+                        <th class="barcode-col hidden">الباركود / QR</th>
+                        <th class="diff-col hidden text-center">إجراء / حالة</th>
+                        <th class="delete-col hidden text-center">حذف</th>
+                    </tr>
+                </thead>
+                <tbody id="invoicesTableBody"></tbody>
+            </table>
+        </div>
+        <div id="filterSummaryNote" class="text-[11px] text-slate-400 min-h-[16px]"></div>
+    </div>
+</div>
+
+<script>
+    const DEFAULT_SHEET_URL = "https://script.google.com/macros/s/AKfycbzqc8_bnOXC8GMZ-ITwuetNzmpLuX3G5aZZENlRSCVYsYBs9ZRnOd4FAeNzdzDUnsWM/exec";
+    const REQUIRED_PIN = "000";
+    const KEYS = {
+        INVOICES: "zatca_barcode_invoices_v1",
+        BRANCH: "zatca_branch_name_v1",
+        URL: "zatca_google_sheet_url_v1",
+        URL_LOCKED: "zatca_sheet_url_locked_v1",
+        LOCAL_FILE_NAME: "zatca_linked_file_name_v1",
+        CLOUD_ENABLED: "zatca_cloud_enabled_v1",
+        DELETE_MODE: "zatca_delete_mode_enabled_v1"
+    };
+    const HEADERS = ["م","الفرع","رقم الفاتورة","رقم الفاتورة (يدوي)","اسم الشركة / البائع","الرقم الضريبي","المبلغ قبل الضريبة","الضريبة","المبلغ الإجمالي","التاريخ","الوقت","الباركود / QR","المعرف"];
+
+    let invoices = [];
+    let sheetInvoices = [];
+    let currentDataSource = "local";
+    let currentBranch = "الفرع الرئيسي";
+    let html5QrCode = null;
+    let isCameraRunning = false;
+    let facingMode = "environment";
+    let isSheetUrlLocked = false;
+    let isCloudEnabled = true;
+    let isDeleteModeEnabled = false;
+    let showBarcodeCol = false;
+    let pendingPinMode = "";
+    let pendingDeleteId = "";
+    let pendingDeleteSide = "";
+    let localFileHandle = null;
+
+    // منع عجلة الفأرة من تغيير الأرقام في جميع حقول number
+    document.addEventListener("wheel", (e) => {
+        if (document.activeElement && document.activeElement.type === "number") {
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    function todayStr() {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    }
+    function timeStr() {
+        const d = new Date();
+        return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    }
+    function esc(s) {
+        return String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+    }
+    function setStatus(id, msg) {
+        const el = document.getElementById(id);
+        if (el) el.textContent = msg;
+    }
+    function parseCleanNumber(val) {
+        if (typeof val === "number") return Number(val.toFixed(2));
+        const easternToWestern = String(val ?? "0").replace(/[٠-٩]/g, d => "٠١٢٣٤٥٦٧٨٩".indexOf(d));
+        const cleaned = easternToWestern.replace(/^'/, "").replace(/٫/g, ".").replace(/,/g, "").replace(/[^0-9.-]/g, "");
+        const num = Number(cleaned);
+        return isNaN(num) ? 0 : Number(num.toFixed(2));
+    }
+    function cleanTextValue(val) {
+        return String(val ?? "").replace(/^'/, "").trim();
+    }
+    function normalizeInv(raw = {}) {
+        const total = parseCleanNumber(raw.total ?? raw.amount ?? raw["المبلغ الإجمالي"] ?? raw["المبلغ"] ?? 0);
+        const tax = parseCleanNumber(raw.tax ?? raw["الضريبة"] ?? 0);
+        const preRaw = raw.preTaxAmount ?? raw["المبلغ قبل الضريبة"];
+        const pre = preRaw !== undefined && preRaw !== "" ? parseCleanNumber(preRaw) : Number(Math.max(0, total - tax).toFixed(2));
+        return {
+            id: cleanTextValue(raw.id ?? raw["المعرف"] ?? (Date.now() + "_" + Math.random().toString(36).slice(2, 6))),
+            branch: cleanTextValue(raw.branch ?? raw["الفرع"] ?? currentBranch) || currentBranch,
+            invoiceNumber: cleanTextValue(raw.invoiceNumber ?? raw["رقم الفاتورة"] ?? ""),
+            sellerName: cleanTextValue(raw.sellerName ?? raw["اسم الشركة / البائع"] ?? ""),
+            taxNumber: cleanTextValue(raw.taxNumber ?? raw["الرقم الضريبي"] ?? ""),
+            preTaxAmount: pre,
+            tax: tax,
+            total: total || Number((pre + tax).toFixed(2)),
+            date: cleanTextValue(raw.date ?? raw["التاريخ"] ?? todayStr()),
+            time: cleanTextValue(raw.time ?? raw["الوقت"] ?? timeStr()),
+            code: cleanTextValue(raw.code ?? raw["الباركود / QR"] ?? "")
+        };
+    }
+    function toSheetRow(item, idx) {
+        const n = normalizeInv(item);
+        return {
+            "م": idx + 1,
+            "الفرع": n.branch,
+            "رقم الفاتورة": n.invoiceNumber,
+            "رقم الفاتورة (يدوي)": n.invoiceNumber,
+            "اسم الشركة / البائع": n.sellerName,
+            "الرقم الضريبي": n.taxNumber,
+            "المبلغ قبل الضريبة": Number((Number(n.preTaxAmount) || 0).toFixed(2)),
+            "الضريبة": Number((Number(n.tax) || 0).toFixed(2)),
+            "المبلغ الإجمالي": Number((Number(n.total) || 0).toFixed(2)),
+            "التاريخ": n.date,
+            "الوقت": n.time,
+            "الباركود / QR": n.code,
+            "المعرف": n.id
+        };
+    }
+    function playBeep(type = "success") {
+        try {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioCtx();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type === "error" ? "sawtooth" : "sine";
+            osc.frequency.value = type === "error" ? 240 : 880;
+            gain.gain.value = 0.08;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start();
+            setTimeout(() => { osc.stop(); ctx.close(); }, type === "error" ? 240 : 120);
+        } catch {}
+    }
+    function toggleMoreSection() {
+        document.getElementById("moreSection")?.classList.toggle("hidden");
+    }
+    function toggleBarcodeCol() {
+        showBarcodeCol = !showBarcodeCol;
+        renderTable();
+    }
+    function updateCloudToggleUI() {
+        const btn = document.getElementById("cloudToggleBtn");
+        if (btn) {
+            btn.textContent = isCloudEnabled ? "☁️ السحابة: مفعّلة" : "⛔ السحابة: موقوفة";
+            btn.className = isCloudEnabled
+                ? "bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer"
+                : "bg-slate-600 hover:bg-slate-500 text-white text-xs font-bold px-3 py-2 rounded-xl cursor-pointer";
+        }
+    }
+    function toggleCloudEnabled() {
+        isCloudEnabled = !isCloudEnabled;
+        localStorage.setItem(KEYS.CLOUD_ENABLED, String(isCloudEnabled));
+        updateCloudToggleUI();
+        setStatus("settingsStatus", isCloudEnabled ? "تم تفعيل الربط السحابي." : "تم إيقاف الربط السحابي مؤقتاً.");
+    }
+    function updateDeleteModeUI() {
+        const btn = document.getElementById("toggleDeleteModeBtn");
+        if (btn) {
+            btn.innerHTML = isDeleteModeEnabled ? "<span>✖️</span><span>إيقاف الحذف</span>" : "<span>🗑️</span><span>تفعيل الحذف</span>";
+            btn.className = isDeleteModeEnabled
+                ? "flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold cursor-pointer"
+                : "flex flex-col items-center justify-center gap-1 min-h-[54px] rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-[11px] font-bold cursor-pointer";
+        }
+    }
+    function toggleDeleteMode() {
+        isDeleteModeEnabled = !isDeleteModeEnabled;
+        localStorage.setItem(KEYS.DELETE_MODE, String(isDeleteModeEnabled));
+        updateDeleteModeUI();
+        if (!isDeleteModeEnabled) cancelDeleteInvoice();
+        renderTable();
+    }
+    function saveBranchName() {
+        currentBranch = (document.getElementById("branchNameInput")?.value || "").trim() || "الفرع الرئيسي";
+        localStorage.setItem(KEYS.BRANCH, currentBranch);
+        document.getElementById("currentBranchBadge").textContent = currentBranch;
+        setStatus("settingsStatus", `تم حفظ اسم الفرع: ${currentBranch}`);
+        renderTable();
+    }
+    function setSheetUrlLockUI(locked) {
+        isSheetUrlLocked = Boolean(locked);
+        localStorage.setItem(KEYS.URL_LOCKED, String(isSheetUrlLocked));
+        const input = document.getElementById("sheetUrlInput");
+        const btn = document.getElementById("sheetUrlLockBtn");
+        if (input) {
+            input.readOnly = isSheetUrlLocked;
+            input.classList.toggle("opacity-60", isSheetUrlLocked);
+        }
+        if (btn) {
+            btn.textContent = isSheetUrlLocked ? "🔓 فتح للتعديل (000)" : "🔒 حفظ وقفل (000)";
+        }
+    }
+    function handleSheetUrlAction() {
+        pendingPinMode = isSheetUrlLocked ? "unlock_url" : "save_url";
+        const box = document.getElementById("pinConfirmBox");
+        if (box) { box.classList.remove("hidden"); box.classList.add("flex"); }
+        document.getElementById("pinCodeInput")?.focus();
+    }
+    function cancelPinForSheetUrl() {
+        pendingPinMode = "";
+        const box = document.getElementById("pinConfirmBox");
+        if (box) { box.classList.add("hidden"); box.classList.remove("flex"); }
+    }
+    function confirmPinForSheetUrl() {
+        const pin = (document.getElementById("pinCodeInput")?.value || "").trim();
+        if (pin !== REQUIRED_PIN) {
+            playBeep("error");
+            setStatus("settingsStatus", "الرمز غير صحيح. أدخل 000 للمتابعة.");
+            return;
+        }
+        const mode = pendingPinMode;
+        cancelPinForSheetUrl();
+        if (mode === "unlock_url") {
+            setSheetUrlLockUI(false);
+            setStatus("settingsStatus", "تم فتح خانة الرابط للتعديل.");
+        } else {
+            const url = (document.getElementById("sheetUrlInput")?.value || "").trim();
+            localStorage.setItem(KEYS.URL, url);
+            setSheetUrlLockUI(true);
+            setStatus("settingsStatus", "تم حفظ وقفل رابط Google Sheets.");
+            checkGoogleSheetConnection();
+        }
+    }
+    function setCloudUI(state, label, detail) {
+        const pill = document.getElementById("cloudStatusPill");
+        const det = document.getElementById("cloudStatusDetail");
+        if (pill) {
+            const cls = state === "connected"
+                ? "bg-emerald-500/20 border-emerald-500/50 text-emerald-300"
+                : (state === "checking" ? "bg-amber-500/20 border-amber-500/50 text-amber-300" : "bg-rose-500/20 border-rose-500/50 text-rose-300");
+            const ico = state === "connected" ? "🟢" : (state === "checking" ? "⏳" : "🔴");
+            pill.className = `${cls} border px-2.5 py-1 rounded-full font-bold text-xs`;
+            pill.textContent = `${ico} ${label}`;
+        }
+        if (det) det.textContent = detail || "";
+    }
+    async function checkGoogleSheetConnection() {
+        if (!isCloudEnabled) {
+            setCloudUI("disconnected", "السحابة موقوفة", "فعّلها من الإعدادات");
+            return false;
+        }
+        const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+        if (!url) { setCloudUI("disconnected", "غير مرتبط", "أدخل رابط /exec"); return false; }
+        setCloudUI("checking", "جاري الفحص...", "");
+        try {
+            const sep = url.includes("?") ? "&" : "?";
+            const res = await fetch(`${url}${sep}action=get_all`);
+            const data = await res.json();
+            if (data && (data.status === "ok" || Array.isArray(data.rows))) {
+                sheetInvoices = Array.isArray(data.rows) ? data.rows.map(normalizeInv) : [];
+                setCloudUI("connected", "مرتبط بالسحابة", `(${sheetInvoices.length} فاتورة)`);
+                renderTable();
+                return true;
+            }
+            setCloudUI("disconnected", "غير مرتبط", "استجابة غير متوقعة");
+            return false;
+        } catch {
+            setCloudUI("disconnected", "تعذر الاتصال", "تحقق من نشر Code.gs");
+            return false;
+        }
+    }
+    async function fetchGoogleSheetInvoices() {
+        setStatus("filterSummaryNote", "⏳ جاري جلب الفواتير من Google Sheets...");
+        await checkGoogleSheetConnection();
+    }
+    function getDiffInvoicesList() {
+        const keyOf = (x) => `${cleanTextValue(x.date)}__${(Number(x.total) || 0).toFixed(2)}`;
+        const localKeys = new Set(invoices.map(keyOf));
+        const sheetKeys = new Set(sheetInvoices.map(keyOf));
+        const onlyLocal = invoices.filter(x => !sheetKeys.has(keyOf(x))).map(x => ({ ...x, _diffSide: "local" }));
+        const onlySheet = sheetInvoices.filter(x => !localKeys.has(keyOf(x))).map(x => ({ ...x, _diffSide: "sheet" }));
+        return [...onlyLocal, ...onlySheet];
+    }
+    function getMismatchInvoicesList() {
+        const check = (list, side, label) => list.reduce((acc, item) => {
+            const pre = Number(item.preTaxAmount) || 0;
+            const tax = Number(item.tax) || 0;
+            const total = Number(item.total) || 0;
+            const diff = Math.abs((pre + tax) - total);
+            let reason = "";
+            if (tax > 50000 && total < tax) reason = "ضريبة ضخمة أكبر من الإجمالي";
+            else if (pre < 0) reason = "قبل الضريبة سالب";
+            else if (tax > pre && pre >= 0) reason = "الضريبة أكبر من قبل الضريبة";
+            else if (pre > total && total > 0) reason = "قبل الضريبة أكبر من الإجمالي";
+            else if (diff > 0.05) reason = `فرق حسابي (${diff.toFixed(2)})`;
+            if (reason) acc.push({ ...item, _sourceSide: side, _sourceLabel: label, _mismatchReason: reason });
+            return acc;
+        }, []);
+        return [...check(invoices, "local", "محلي"), ...check(sheetInvoices, "sheet", "سحابي")];
+    }
+    async function reconcileMismatchInvoice(id, side) {
+        const list = side === "sheet" ? sheetInvoices : invoices;
+        const idx = list.findIndex(x => String(x.id) === String(id));
+        if (idx === -1) return;
+        const item = { ...list[idx] };
+        let pre = Number(item.preTaxAmount) || 0;
+        let tax = Number(item.tax) || 0;
+        let total = Number(item.total) || 0;
+
+        if (tax > pre && total > 50000 && pre <= 30) {
+            tax = Number((pre * 0.15).toFixed(2));
+            total = Number((pre + tax).toFixed(2));
+        } else if ((pre < 0 || tax > 50000 || pre > 50000) && total > 0 && total < Math.max(pre, tax)) {
+            pre = Number((total / 1.15).toFixed(2));
+            tax = Number((total - pre).toFixed(2));
+        } else if (tax > pre) {
+            tax = Number(Math.max(0, total - pre).toFixed(2));
+        } else if (pre > total) {
+            pre = Number(Math.max(0, total - tax).toFixed(2));
+        } else {
+            total = Number((pre + tax).toFixed(2));
+        }
+        item.preTaxAmount = pre;
+        item.tax = tax;
+        item.total = total;
+        list[idx] = item;
+
+        if (side === "local") {
+            localStorage.setItem(KEYS.INVOICES, JSON.stringify(invoices));
+            await writeLocalStorageFileIfLinked();
+        } else if (isCloudEnabled) {
+            const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+            if (url) {
+                try {
+                    await fetch(url, {
+                        method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "sync_all", headers: HEADERS, rows: sheetInvoices.map(toSheetRow) })
+                    });
+                } catch {}
+            }
+        }
+        playBeep("success");
+        setStatus("filterSummaryNote", `✅ تمت تسوية الفاتورة: قبل الضريبة ${pre.toFixed(2)} | الضريبة ${tax.toFixed(2)} | الإجمالي ${total.toFixed(2)}`);
+        renderTable();
+    }
+    function getDuplicateInvoicesList() {
+        const dupSource = document.getElementById("duplicateSourceSelect")?.value || "local";
+        const list = dupSource === "sheet" ? sheetInvoices : invoices;
+        const counts = {};
+        const keyOf = (x) => `${cleanTextValue(x.date)}__${(Number(x.total) || 0).toFixed(2)}`;
+        list.forEach(x => { const k = keyOf(x); counts[k] = (counts[k] || 0) + 1; });
+        return list.filter(x => counts[keyOf(x)] > 1).map(x => ({ ...x, _dupSide: dupSource, _dupCount: counts[keyOf(x)] }));
+    }
+    async function transferSingleDiffInvoice(id, fromSide) {
+        if (fromSide === "local") {
+            const item = invoices.find(x => String(x.id) === String(id));
+            if (!item || !isCloudEnabled) return;
+            const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+            if (!url) return;
+            sheetInvoices.push({ ...item });
+            renderTable();
+            try {
+                await fetch(url, {
+                    method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "add", headers: HEADERS, row: toSheetRow(item, sheetInvoices.length - 1) })
+                });
+                playBeep("success");
+                setStatus("filterSummaryNote", "✅ تم رفع الفاتورة إلى Google Sheets.");
+            } catch {
+                playBeep("error");
+            }
+        } else {
+            const item = sheetInvoices.find(x => String(x.id) === String(id));
+            if (!item) return;
+            invoices.unshift({ ...item });
+            localStorage.setItem(KEYS.INVOICES, JSON.stringify(invoices));
+            await writeLocalStorageFileIfLinked();
+            renderTable();
+            playBeep("success");
+            setStatus("filterSummaryNote", "✅ تم جلب الفاتورة إلى التخزين المحلي.");
+        }
+    }
+    async function transferAllDiffs() {
+        const diffs = getDiffInvoicesList();
+        for (const d of diffs) {
+            await transferSingleDiffInvoice(d.id, d._diffSide);
+        }
+    }
+    function requestDeleteInvoice(id, explicitSide = "") {
+        const targetSide = explicitSide || (currentDataSource === "duplicates"
+            ? (document.getElementById("duplicateSourceSelect")?.value || "local")
+            : currentDataSource);
+        const source = targetSide === "sheet" ? sheetInvoices : invoices;
+        const item = source.find(x => String(x.id) === String(id));
+        if (!item) return;
+        pendingDeleteId = String(id);
+        pendingDeleteSide = targetSide === "sheet" ? "sheet" : "local";
+        const bar = document.getElementById("deleteConfirmBar");
+        document.getElementById("deleteConfirmText").textContent =
+            `تأكيد حذف الفاتورة (${item.invoiceNumber || "-"}) — ${item.sellerName || "-"} من ${pendingDeleteSide === "sheet" ? "السحابي" : "المحلي"}؟`;
+        bar.classList.remove("hidden");
+        bar.classList.add("flex");
+    }
+    function cancelDeleteInvoice() {
+        pendingDeleteId = "";
+        pendingDeleteSide = "";
+        const bar = document.getElementById("deleteConfirmBar");
+        bar.classList.add("hidden");
+        bar.classList.remove("flex");
+    }
+    async function confirmDeleteInvoice() {
+        const idToDelete = pendingDeleteId;
+        const side = pendingDeleteSide || "local";
+        cancelDeleteInvoice();
+        if (!idToDelete) return;
+        if (side === "sheet") {
+            sheetInvoices = sheetInvoices.filter(x => String(x.id) !== String(idToDelete));
+            renderTable();
+            const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+            if (isCloudEnabled && url) {
+                try {
+                    await fetch(url, {
+                        method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "delete", headers: HEADERS, deletedId: idToDelete })
+                    });
+                } catch {}
+            }
+            playBeep("success");
+        } else {
+            invoices = invoices.filter(x => String(x.id) !== String(idToDelete));
+            localStorage.setItem(KEYS.INVOICES, JSON.stringify(invoices));
+            await writeLocalStorageFileIfLinked();
+            renderTable();
+            playBeep("success");
+        }
+    }
+    function switchDataSource(src) {
+        currentDataSource = ["local","sheet","diff","mismatch","duplicates"].includes(src) ? src : "local";
+        document.getElementById("tabLocalBtn").className = "px-3 py-1 rounded-lg text-xs font-bold cursor-pointer " + (currentDataSource === "local" ? "bg-emerald-500 text-slate-950" : "text-slate-400");
+        document.getElementById("tabCloudBtn").className = "px-3 py-1 rounded-lg text-xs font-bold cursor-pointer " + (currentDataSource === "sheet" ? "bg-emerald-500 text-slate-950" : "text-slate-400");
+        document.getElementById("tabDiffBtn").className = "px-3 py-1 rounded-lg text-xs font-bold cursor-pointer " + (currentDataSource === "diff" ? "bg-amber-500 text-slate-950" : "text-slate-400");
+        document.getElementById("tabMismatchBtn").className = "px-3 py-1 rounded-lg text-xs font-bold cursor-pointer " + (currentDataSource === "mismatch" ? "bg-rose-500 text-white" : "text-slate-400");
+        document.getElementById("tabDuplicatesBtn").className = "px-3 py-1 rounded-lg text-xs font-bold cursor-pointer " + (currentDataSource === "duplicates" ? "bg-purple-600 text-white" : "text-slate-400");
+        document.getElementById("duplicateSourceSelect").classList.toggle("hidden", currentDataSource !== "duplicates");
+        document.getElementById("refreshSheetBtn").classList.toggle("hidden", currentDataSource === "local");
+        document.getElementById("transferAllDiffBtn").classList.toggle("hidden", currentDataSource !== "diff");
+        document.getElementById("activeSourceLabel").textContent =
+            currentDataSource === "sheet" ? "سحابي ☁️" :
+            currentDataSource === "diff" ? "فروقات ⚖️" :
+            currentDataSource === "mismatch" ? "غير مطابقة ⚠️" :
+            currentDataSource === "duplicates" ? "مكررات 🔁" : "محلي 💻";
+        if (currentDataSource !== "local") fetchGoogleSheetInvoices();
+        else renderTable();
+    }
+    function getFilteredList() {
+        const source = currentDataSource === "sheet" ? sheetInvoices
+            : currentDataSource === "diff" ? getDiffInvoicesList()
+            : currentDataSource === "mismatch" ? getMismatchInvoicesList()
+            : currentDataSource === "duplicates" ? getDuplicateInvoicesList()
+            : invoices;
+        const company = (document.getElementById("filterCompanySelect")?.value || "").trim().toLowerCase();
+        const fromDate = (document.getElementById("filterFromDate")?.value || "").trim();
+        const toDate = (document.getElementById("filterToDate")?.value || "").trim();
+        return source.filter(item => {
+            if (company && String(item.sellerName || "").trim().toLowerCase() !== company) return false;
+            const dt = String(item.date || "").trim();
+            if (fromDate && dt && dt < fromDate) return false;
+            if (toDate && dt && dt > toDate) return false;
+            return true;
+        });
+    }
+    function refreshCompanyFilter() {
+        const select = document.getElementById("filterCompanySelect");
+        const current = select.value;
+        const source = currentDataSource === "sheet" ? sheetInvoices
+            : currentDataSource === "diff" ? getDiffInvoicesList()
+            : currentDataSource === "mismatch" ? getMismatchInvoicesList()
+            : currentDataSource === "duplicates" ? getDuplicateInvoicesList()
+            : invoices;
+        const companies = Array.from(new Set(source.map(x => String(x.sellerName || "").trim()).filter(Boolean))).sort((a,b) => a.localeCompare(b,"ar"));
+        select.innerHTML = `<option value="">كل الشركات / البائعين (${companies.length})</option>` + companies.map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join("");
+        if (current && companies.includes(current)) select.value = current;
+    }
+    function resetFilters() {
+        document.getElementById("filterCompanySelect").value = "";
+        document.getElementById("filterFromDate").value = "";
+        document.getElementById("filterToDate").value = "";
+        renderTable();
+    }
+    function renderTable() {
+        refreshCompanyFilter();
+        const isDiff = currentDataSource === "diff";
+        const isMismatch = currentDataSource === "mismatch";
+        const isDuplicates = currentDataSource === "duplicates";
+        const list = getFilteredList();
+        const tbody = document.getElementById("invoicesTableBody");
+        document.querySelectorAll(".barcode-col").forEach(el => el.classList.toggle("hidden", !showBarcodeCol));
+        document.querySelectorAll(".diff-col").forEach(el => el.classList.toggle("hidden", !isDiff && !isMismatch && !isDuplicates));
+        document.querySelectorAll(".delete-col").forEach(el => el.classList.toggle("hidden", !isDeleteModeEnabled || isDiff || isMismatch));
+        document.getElementById("countInvoices").textContent = String(list.length);
+        document.getElementById("sumPreTax").textContent = list.reduce((a,x) => a + (Number(x.preTaxAmount)||0), 0).toFixed(2);
+        document.getElementById("sumTaxes").textContent = list.reduce((a,x) => a + (Number(x.tax)||0), 0).toFixed(2);
+        document.getElementById("sumAmounts").textContent = list.reduce((a,x) => a + (Number(x.total)||0), 0).toFixed(2);
+        if (!list.length) {
+            tbody.innerHTML = `<tr><td colspan="13" class="text-center text-slate-400 py-5">لا توجد فواتير مطابقة للعرض حالياً</td></tr>`;
+            return;
+        }
+        tbody.innerHTML = list.map((x, i) => `
+            <tr>
+                <td>${i+1}</td>
+                <td>${esc(x.branch)}</td>
+                <td class="font-bold">${esc(x.invoiceNumber || "-")}</td>
+                <td>${esc(x.sellerName || "-")}</td>
+                <td>${esc(x.taxNumber || "-")}</td>
+                <td>${(Number(x.preTaxAmount)||0).toFixed(2)}</td>
+                <td>${(Number(x.tax)||0).toFixed(2)}</td>
+                <td class="text-emerald-300 font-bold">${(Number(x.total)||0).toFixed(2)}</td>
+                <td>${esc(x.date)}</td>
+                <td>${esc(x.time)}</td>
+                <td class="barcode-col ${showBarcodeCol ? "" : "hidden"} text-sky-300 max-w-[120px] truncate" title="${esc(x.code)}">${esc(x.code || "-")}</td>
+                <td class="diff-col ${(isDiff || isMismatch || isDuplicates) ? "" : "hidden"} text-center">
+                    ${isDuplicates
+                        ? `<span class="inline-block bg-purple-500/20 text-purple-200 border border-purple-400/40 text-[10px] font-bold px-2 py-0.5 rounded-lg">🔁 مكرر (${x._dupCount || 2})</span>`
+                        : isMismatch
+                            ? `<div class="inline-flex items-center gap-1"><span class="bg-rose-500/20 text-rose-300 border border-rose-400/40 text-[10px] font-bold px-2 py-0.5 rounded-lg">${esc(x._sourceLabel)}: ${esc(x._mismatchReason)}</span><button type="button" onclick="reconcileMismatchInvoice('${esc(x.id)}','${esc(x._sourceSide)}')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-lg cursor-pointer">🔧 تسوية</button></div>`
+                            : (x._diffSide === "local"
+                                ? `<button type="button" onclick="transferSingleDiffInvoice('${esc(x.id)}','local')" class="bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-bold px-2 py-1 rounded-lg cursor-pointer">☁️ رفع للسحابة</button>`
+                                : `<button type="button" onclick="transferSingleDiffInvoice('${esc(x.id)}','sheet')" class="bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold px-2 py-1 rounded-lg cursor-pointer">💻 جلب للمحلي</button>`)}
+                </td>
+                <td class="delete-col ${(isDeleteModeEnabled && !isDiff && !isMismatch) ? "" : "hidden"} text-center">
+                    <button type="button" onclick="requestDeleteInvoice('${esc(x.id)}','${isDuplicates ? esc(x._dupSide || "local") : ""}')" class="bg-rose-600 hover:bg-rose-500 text-white text-[11px] font-bold px-2 py-1 rounded-lg cursor-pointer">🗑️</button>
+                </td>
+            </tr>
+        `).join("");
+    }
+    function parseZatcaBarcode(rawText) {
+        const text = String(rawText || "").trim();
+        let sellerName = "", taxNumber = "", invoiceDate = "", invoiceTime = "", total = 0, tax = 0;
+        if (/^[A-Za-z0-9+/=]{20,}$/.test(text.replace(/\s+/g, ""))) {
+            try {
+                const binary = atob(text.replace(/\s+/g, ""));
+                const bytes = new Uint8Array(binary.length);
+                for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+                const decoder = new TextDecoder("utf-8");
+                const tags = {};
+                let idx = 0;
+                while (idx + 1 < bytes.length) {
+                    const tag = bytes[idx], len = bytes[idx + 1];
+                    idx += 2;
+                    if (idx + len > bytes.length) break;
+                    tags[tag] = decoder.decode(bytes.slice(idx, idx + len));
+                    idx += len;
+                }
+                if (tags[1]) sellerName = tags[1].trim();
+                if (tags[2]) taxNumber = tags[2].trim();
+                if (tags[3]) {
+                    const m = tags[3].trim().match(/(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}(?::\d{2})?)/);
+                    if (m) { invoiceDate = m[1]; invoiceTime = m[2]; }
+                }
+                if (tags[4]) total = parseFloat(tags[4]) || 0;
+                if (tags[5]) tax = parseFloat(tags[5]) || 0;
+            } catch {}
+        }
+        return { code: text, sellerName, taxNumber, invoiceDate, invoiceTime, total, tax };
+    }
+    function applyBarcodeToForm(rawText) {
+        const p = parseZatcaBarcode(rawText);
+        document.getElementById("invoiceCodeInput").value = p.code;
+        if (p.sellerName) document.getElementById("invoiceSellerInput").value = p.sellerName;
+        if (p.taxNumber) document.getElementById("invoiceTaxIdInput").value = p.taxNumber;
+        if (p.tax > 0) document.getElementById("invoiceTaxInput").value = p.tax.toFixed(2);
+        if (p.total > 0) document.getElementById("invoiceAmountInput").value = p.total.toFixed(2);
+        if (p.invoiceDate) document.getElementById("invoiceDateInput").value = p.invoiceDate;
+        if (p.invoiceTime) document.getElementById("invoiceTimeInput").value = p.invoiceTime;
+        playBeep("success");
+        setStatus("invoiceStatus", "تمت قراءة الباركود وتوزيع البيانات.");
+    }
+    function onBarcodeTextChanged() {
+        const val = document.getElementById("invoiceCodeInput")?.value || "";
+        if (val.trim().length >= 20) applyBarcodeToForm(val);
+    }
+    async function handleAddInvoice(e) {
+        e.preventDefault();
+        const total = parseCleanNumber(document.getElementById("invoiceAmountInput").value);
+        const tax = parseCleanNumber(document.getElementById("invoiceTaxInput").value);
+        const rec = normalizeInv({
+            id: String(Date.now()),
+            branch: currentBranch,
+            code: document.getElementById("invoiceCodeInput").value.trim(),
+            invoiceNumber: document.getElementById("invoiceNumberInput").value.trim(),
+            sellerName: document.getElementById("invoiceSellerInput").value.trim(),
+            taxNumber: document.getElementById("invoiceTaxIdInput").value.trim(),
+            preTaxAmount: Number(Math.max(0, total - tax).toFixed(2)),
+            tax, total,
+            date: document.getElementById("invoiceDateInput").value || todayStr(),
+            time: document.getElementById("invoiceTimeInput").value || timeStr()
+        });
+        invoices.unshift(rec);
+        localStorage.setItem(KEYS.INVOICES, JSON.stringify(invoices));
+        await writeLocalStorageFileIfLinked();
+        renderTable();
+        playBeep("success");
+        setStatus("invoiceStatus", "✅ تم حفظ الفاتورة محلياً.");
+        const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+        if (isCloudEnabled && url) {
+            try {
+                await fetch(url, {
+                    method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({ action: "add", headers: HEADERS, row: toSheetRow(rec, 0) })
+                });
+                setStatus("invoiceStatus", "✅ تم الحفظ محلياً وإرسال الفاتورة إلى Google Sheets.");
+            } catch {}
+        }
+        e.target.reset();
+        document.getElementById("invoiceDateInput").value = todayStr();
+        document.getElementById("invoiceTimeInput").value = timeStr();
+    }
+    async function syncAllToSheet() {
+        const url = (localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL).trim();
+        if (!isCloudEnabled || !url) return;
+        await fetch(url, {
+            method: "POST", mode: "no-cors", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ action: "sync_all", headers: HEADERS, rows: invoices.map(toSheetRow) })
+        });
+        setStatus("settingsStatus", `تمت مزامنة ${invoices.length} فاتورة مع Google Sheets.`);
+    }
+    function buildFullLocalExcelBlob() {
+        const rows = invoices.map((x, i) => toSheetRow(x, i));
+        const wb = XLSX.utils.book_new();
+        const ws = XLSX.utils.json_to_sheet(rows.length ? rows : [Object.fromEntries(HEADERS.map(h => [h, ""]))], { header: HEADERS });
+        XLSX.utils.book_append_sheet(wb, ws, "الفواتير");
+        const out = XLSX.write(wb, { bookType: "xlsx", type: "array" });
+        return new Blob([out], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
+    async function writeLocalStorageFileIfLinked() {
+        if (!localFileHandle || typeof localFileHandle.createWritable !== "function") return false;
+        try {
+            const w = await localFileHandle.createWritable();
+            await w.write(buildFullLocalExcelBlob());
+            await w.close();
+            return true;
+        } catch { return false; }
+    }
+    async function chooseLocalStorageFile() {
+        try {
+            if (window.showSaveFilePicker) {
+                localFileHandle = await window.showSaveFilePicker({
+                    suggestedName: `zatca_local_${todayStr()}.xlsx`,
+                    types: [{ description: "Excel (.xlsx)", accept: { "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [".xlsx"] } }]
+                });
+                localStorage.setItem(KEYS.LOCAL_FILE_NAME, localFileHandle.name);
+                document.getElementById("localFileStatusLabel").textContent = `مرتبط بملف: ${localFileHandle.name}`;
+                await writeLocalStorageFileIfLinked();
+                return;
+            }
+        } catch {}
+        saveLocalFileNow();
+    }
+    async function saveLocalFileNow() {
+        const ok = await writeLocalStorageFileIfLinked();
+        if (ok) return;
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(buildFullLocalExcelBlob());
+        a.download = `zatca_local_${todayStr()}.xlsx`;
+        a.click();
+    }
+    function unlinkLocalStorageFile() {
+        localFileHandle = null;
+        localStorage.removeItem(KEYS.LOCAL_FILE_NAME);
+        document.getElementById("localFileStatusLabel").textContent = "مكان التخزين المحلي: التخزين الداخلي للمتصفح";
+    }
+    function exportFilteredExcel() {
+        const list = getFilteredList();
+        if (!list.length) return;
+        const ws = XLSX.utils.json_to_sheet(list.map((x,i) => toSheetRow(x,i)), { header: HEADERS });
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, "الفواتير");
+        XLSX.writeFile(wb, `فواتير_${todayStr()}.xlsx`);
+    }
+    async function startCamera() {
+        if (isCameraRunning || !window.Html5Qrcode) return;
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
+        try {
+            await html5QrCode.start({ facingMode }, { fps: 10, qrbox: 200 }, (txt) => applyBarcodeToForm(txt), () => {});
+            isCameraRunning = true;
+            setStatus("scannerStatus", "📷 الكاميرا تعمل.");
+        } catch { setStatus("scannerStatus", "تعذر تشغيل الكاميرا."); }
+    }
+    async function switchCameraFacing() {
+        facingMode = facingMode === "environment" ? "user" : "environment";
+        await stopCamera();
+        await startCamera();
+    }
+    async function stopCamera() {
+        if (html5QrCode && isCameraRunning) { try { await html5QrCode.stop(); } catch {} isCameraRunning = false; }
+    }
+    async function handleImageUpload(e) {
+        const f = e.target.files?.[0];
+        if (!f || !window.Html5Qrcode) return;
+        if (!html5QrCode) html5QrCode = new Html5Qrcode("qr-reader");
+        try {
+            const txt = await html5QrCode.scanFile(f, true);
+            applyBarcodeToForm(txt);
+        } catch { setStatus("scannerStatus", "لم يتم العثور على باركود واضح."); }
+        e.target.value = "";
+    }
+    window.addEventListener("DOMContentLoaded", () => {
+        currentBranch = localStorage.getItem(KEYS.BRANCH) || "الفرع الرئيسي";
+        document.getElementById("branchNameInput").value = currentBranch;
+        document.getElementById("currentBranchBadge").textContent = currentBranch;
+        const savedUrl = localStorage.getItem(KEYS.URL) || DEFAULT_SHEET_URL;
+        document.getElementById("sheetUrlInput").value = savedUrl;
+        setSheetUrlLockUI(localStorage.getItem(KEYS.URL_LOCKED) !== "false");
+        const savedCloudPref = localStorage.getItem(KEYS.CLOUD_ENABLED);
+        isCloudEnabled = savedCloudPref === null ? true : savedCloudPref === "true";
+        updateCloudToggleUI();
+        isDeleteModeEnabled = localStorage.getItem(KEYS.DELETE_MODE) === "true";
+        updateDeleteModeUI();
+        document.getElementById("invoiceDateInput").value = todayStr();
+        document.getElementById("invoiceTimeInput").value = timeStr();
+        try { invoices = JSON.parse(localStorage.getItem(KEYS.INVOICES) || "[]").map(normalizeInv); } catch { invoices = []; }
+        renderTable();
+        checkGoogleSheetConnection();
+    });
+</script>
+</body>
+</html>
